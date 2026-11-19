@@ -1,7 +1,7 @@
 """Tests for the IMBH King benchmark: initial conditions (imbh_king_ic.build_ics)
 and the cluster-loop profile summary parser (bench_imbh_king.parse_profile_line).
 
-Run: python3 -m pytest PeTar/test/stig/test_imbh_king_ic.py   (or plain python3 <this file>)
+Run (from petar/): stigmergy/run.sh -- python3 -m pytest PeTar/test/stig/test_imbh_king_ic.py
 Food: .scratch/hard-step-taskflow/issues/03-imbh-king-benchmark-and-baseline.md
 """
 import os

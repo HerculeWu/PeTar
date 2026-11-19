@@ -4,7 +4,7 @@
 // Food: .scratch/hard-step-taskflow/issues/03-imbh-king-benchmark-and-baseline.md
 // Active only with -D OMP_PROFILE; otherwise every hook macro expands to nothing.
 //
-// Hooks (all guarded, see hard.hpp / petar.hpp):
+// Hooks (call sites in hard.hpp / petar.hpp; each macro is empty without OMP_PROFILE):
 //   STIG_PROF_HARD_BEGIN / STIG_PROF_HARD_END   around the hard step (drift)
 //   STIG_PROF_LOOP_BEGIN(n_cluster)             before the cluster-integration loop
 //   STIG_PROF_CLUSTER_BEGIN / _END(i)           around one cluster inside the loop
@@ -15,7 +15,15 @@
 //   STIG_CLUSTER_LOOP n_thread= n_loop= wall= busy= hard_wall= dom_steps= dom_total=
 //                     dom_hermite= dom_ar= dom_nptcl_max=
 // utilisation = busy / (wall * n_thread). A cluster is dominant in a loop step when its
-// time exceeds (summed cluster time of that step) / n_thread (GLOSSARY: Dominant cluster).
+// time exceeds (summed cluster time of that loop call) / n_thread (GLOSSARY: Dominant cluster;
+// the single-particle drift is left out of that total, and with fewer clusters than threads
+// the largest one always counts as dominant).
+//
+// Limitations (fine for the IMBH benchmark: --with-mpi=no, --with-interrupt=off):
+// - Interrupted clusters resumed in finishIntegrateInterruptClustersOMP are not attributed:
+//   their dominant-cluster time only covers the part before the interrupt.
+// - Every MPI rank prints its own line at exit (static destructor).
+// - n_loop also counts the (empty without MPI) system_hard_connected loop call.
 
 #ifdef OMP_PROFILE
 #include <cstdio>

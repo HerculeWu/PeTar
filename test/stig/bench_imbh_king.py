@@ -3,7 +3,7 @@
 
 Food: .scratch/hard-step-taskflow/issues/03-imbh-king-benchmark-and-baseline.md
 
-The PeTar binary must be built with -D OMP_PROFILE (see README.md here); at exit it prints
+The PeTar binary must be built with -D OMP_PROFILE (see README_imbh_king.md here); at exit it prints
 one line to stderr (src/stig_cluster_loop_profile.hpp):
 
   STIG_CLUSTER_LOOP n_thread= n_loop= wall= busy= hard_wall= dom_steps= dom_total=

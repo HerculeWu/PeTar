@@ -22,7 +22,9 @@ stigmergy/run.sh -- python3 PeTar/test/stig/imbh_king_ic.py --out .build/bench03
 #   -> .build/bench03/ic/imbh.input (N=10001, IMBH = particle id 1) and twin.input (N=10000)
 ```
 
-Unit tests (exact pairwise U, Q = 0.5 to 1e-12, centre of mass, IMBH placement, twin): `python3 -m pytest PeTar/test/stig/test_imbh_king_ic.py`.
+Unit tests (exact pairwise U, Q = 0.5 to 1e-12, centre of mass, IMBH placement, twin): `stigmergy/run.sh -- python3 -m pytest PeTar/test/stig/test_imbh_king_ic.py`.
+
+The twin goes through the same procedure (shift, then rescale star velocities to Q = 0.5 against its own U), so its scale factor differs from the IMBH set's.
 
 ## 3. PeTar build with the cluster-loop profiler
 
@@ -56,4 +58,6 @@ python3 PeTar/test/stig/bench_imbh_king.py report .build/bench03/baseline
 | utilisation | busy / (cluster-loop wall × threads). busy is the sum of the existing `OMP_PROFILE` `time_thread` timers. |
 | dominant-cluster split | Summed over clusters whose time in a loop step exceeds (summed cluster time of that step) / threads. **Hermite** = `integrateSingleOneStepAct` (predict + `calcAccJerkNBList` force + correct). **AR** = `integrateGroupsOneStep`, or the whole cluster when it is integrated by AR alone. The remainder is `adjustGroups`, group changeover/tidal-tensor setup and cluster initialisation. |
 
-The Hermite fraction includes prediction and correction as well as force, because the pure force call lives inside SDAR (read-only). Ticket 04 can split it further through the SDAR parallel-for hook.
+Profiler limitations (interrupt path, MPI) are listed in the header of `src/stig_cluster_loop_profile.hpp`.
+
+The Hermite fraction is a *Hermite step* fraction, not force alone: it includes prediction and correction, because the pure force call lives inside SDAR (read-only). Ticket 04 can split it further through the SDAR parallel-for hook.
