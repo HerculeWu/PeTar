@@ -25,10 +25,11 @@ sed '/HermiteManager<HermiteInteraction> manager;/a\    STIG_SET_PARALLEL_FOR(ma
     "$SDAR/sample/Hermite/hermite.cxx" > "$B/hermite_stig.cxx"
 grep -q STIG_SET_PARALLEL_FOR "$B/hermite_stig.cxx"
 build() { $CXX $FLAGS -pthread -I"$SDAR/src" -I"$SDAR/sample/Hermite" -include "$HERE/parallel_for_inject.h" "$@"; }
-build "$B/hermite_stig.cxx" -o "$B/h_off" &
-build -DHERMITE_PARALLEL_FOR_HOOK "$B/hermite_stig.cxx" -o "$B/h_on_serial" &
-build -DHERMITE_PARALLEL_FOR_HOOK -DSTIG_THREADED "$B/hermite_stig.cxx" -o "$B/h_on_threaded" &
-wait %1 && wait %2 && wait %3
+pids=()
+build "$B/hermite_stig.cxx" -o "$B/h_off" & pids+=($!)
+build -DHERMITE_PARALLEL_FOR_HOOK "$B/hermite_stig.cxx" -o "$B/h_on_serial" & pids+=($!)
+build -DHERMITE_PARALLEL_FOR_HOOK -DSTIG_THREADED "$B/hermite_stig.cxx" -o "$B/h_on_threaded" & pids+=($!)
+for p in "${pids[@]}"; do wait "$p"; done
 python3 "$HERE/gen_ic.py" > "$B/ic.dat"
 for v in h_off h_on_serial h_on_threaded; do
   mkdir -p "$B/$v.run"; cp "$B/ic.dat" "$B/$v.run/ic.dat"
