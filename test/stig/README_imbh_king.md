@@ -42,12 +42,14 @@ cp build/petar.omp.avx2.off ../.build/bench03/petar.omp_profile
 ```sh
 for k in 1 2 3; do for t in imbh twin; do
   python3 PeTar/test/stig/bench_imbh_king.py run --petar .build/bench03/petar.omp_profile \
-      --input .build/bench03/ic/$t.input --t-end 27 --out .build/bench03/baseline --tag $t
+      --input .build/bench03/ic/$t.input --t-end 18 --out .build/bench03/baseline --tag $t
 done; done
 python3 PeTar/test/stig/bench_imbh_king.py report .build/bench03/baseline
 ```
 
-`t_end = 27` (Hénon units, tree step 1/512 by default) makes one IMBH run take about 5 min of process wall time.
+`t_end = 18` (Hénon units, tree step 1/512 by default) makes one IMBH run take about 5 min of process wall time.
+
+The IMBH run's cost is strongly non-linear in time. Measured cumulative process wall [s] at t = 0, 5, 10, 15, 16, 18, 20, 24: 0, 51, 109, 167, 201, 296, 364, 564. The jump after t ≈ 15 is presumably core contraction around the IMBH, since the core starts out of local equilibrium. With t_end = 27 the IMBH run times out at 600 s, while the twin needs 230 s.
 
 ## Metrics
 
