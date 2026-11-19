@@ -19,6 +19,7 @@
 #include"search_group_candidate.hpp"
 #include"artificial_particles.hpp"
 #include"stability.hpp"
+#include"stig_cluster_loop_profile.hpp"
 
 typedef H4::ParticleH4<PtclHard> PtclH4;
 
@@ -583,7 +584,9 @@ public:
 #endif
         // integration
         if (use_sym_int) {
+            STIG_PROF_TIC;
             interrupt_binary = sym_int.integrateToTime(_time_end);
+            STIG_PROF_TOC(ar);
 #ifdef ADJUST_GROUP_PRINT
             if (manager->h4_manager.adjust_group_write_flag) {
                 // print new group information
@@ -609,7 +612,9 @@ public:
             // integration loop
             while (h4_int.getTimeInt()<_time_end) {
                 // integrate groups
+                STIG_PROF_TIC;
                 interrupt_binary = h4_int.integrateGroupsOneStep();
+                STIG_PROF_TOC(ar);
                 if (interrupt_binary.status!=AR::InterruptStatus::none) {
                     if (manager->ar_manager.interrupt_detection_option==1) {
                         // correct potential difference due to the changeover function
@@ -641,7 +646,9 @@ public:
 #endif
 
                 // integrate singles
+                STIG_PROF_TIC;
                 h4_int.integrateSingleOneStepAct();
+                STIG_PROF_TOC(hermite);
                 h4_int.adjustGroups(false);
 
                 const PS::S32 n_init_group = h4_int.getNInitGroup();
@@ -2314,6 +2321,7 @@ public:
           time_thread[i] = 0;
           num_cluster[i] = 0;
         }
+        STIG_PROF_LOOP_BEGIN(n_cluster);
 #endif
 
 #pragma omp parallel for schedule(dynamic)
@@ -2321,6 +2329,7 @@ public:
             const PS::S32 ith = PS::Comm::getThreadNum();
 #ifdef OMP_PROFILE
             time_thread[ith] -= PS::GetWtime();
+            STIG_PROF_CLUSTER_BEGIN;
 #endif
             //const PS::S32 i   = n_sort_list[k].second;
             const PS::S32 adr_head = n_ptcl_in_cluster_disp_[i];
@@ -2386,6 +2395,7 @@ public:
 
 #ifdef OMP_PROFILE
             time_thread[ith] += PS::GetWtime();
+            STIG_PROF_CLUSTER_END(i, n_ptcl);
 #endif
 
 #ifdef HARD_DEBUG_PROFILE
@@ -2410,6 +2420,9 @@ public:
 #endif
 
         }
+#ifdef OMP_PROFILE
+        STIG_PROF_LOOP_END(time_thread, num_thread);
+#endif
 
         // regist interrupted hard integrator
         assert(interrupt_list_.size()==0);
