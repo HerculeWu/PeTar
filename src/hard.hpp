@@ -20,6 +20,7 @@
 #include"artificial_particles.hpp"
 #include"stability.hpp"
 #include"stig_cluster_loop_profile.hpp"
+#include"stig_neighbor_init.hpp"
 
 typedef H4::ParticleH4<PtclHard> PtclH4;
 
@@ -426,6 +427,7 @@ public:
             h4_int.groups.setMode(COMM::ListMode::local);
             h4_int.groups.reserveMem(n_group_size_max);
             h4_int.reserveIntegratorMem();
+            stig::initNeighborListRMinMass(h4_int.neighbors); // SDAR leaves r_min_mass uninitialised (stig_neighbor_init.hpp)
 
             // initial system 
             h4_int.initialSystemSingle(0.0);
