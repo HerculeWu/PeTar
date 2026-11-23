@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Contract test for SDAR's HERMITE_PARALLEL_FOR_HOOK (ticket .scratch/hard-step-taskflow/issues/02).
-#  1. Guard off: preprocessed hermite_integrator.h is identical to SDAR's base commit (master).
+#  1. Guard off: preprocessed hermite_integrator.h is identical to SDAR's base commit
+#     (f176374 = master + ticket 07 fix; override with SDAR_BASE).
 #  2. SDAR sample Hermite run (N=256 Plummer + 8 binaries) gives bitwise-identical output for
 #     guard off / guard on without callback / guard on with a 4-thread interleaved parallel_for.
 # Run from the workspace root:  stigmergy/run.sh -- PeTar/test/stig/contracts/SDAR/hermite_parallel_for/run_test.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SDAR="${SDAR_DIR:-$(cd "$HERE/../../../../../../SDAR" && pwd)}"   # default: workspace layout petar/{PeTar,SDAR}
-BASE="${SDAR_BASE:-master}"
+BASE="${SDAR_BASE:-f176374}"   # SDAR without the hook: master + the r_min_mass fix (ticket 07)
 B="${BUILD_DIR:-$(cd "$SDAR/.." && pwd)/.build/SDAR/hermite_parallel_for}"
 rm -rf "$B"; mkdir -p "$B/base_src"
 CXX=${CXX:-g++}

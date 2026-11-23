@@ -2,7 +2,8 @@
 //
 // Food: .scratch/hard-step-taskflow/issues/06-openmp-run-to-run-nondeterminism.md
 //
-// Bug: H4::Neighbor::r_min_mass (SDAR) is never initialised, but checkAndAddNeighborSingle/Group
+// Fixed in SDAR f176374 (ticket 07): Neighbor() now initialises r_min_mass. This test guards that.
+// Bug: H4::Neighbor::r_min_mass (SDAR) was never initialised, but checkAndAddNeighborSingle/Group
 // read it in the first "mass-weighted nearest neighbour" comparison after every reset
 // (r_min_sq = NUMERIC_FLOAT_MAX). The neighbour array is allocated fresh in
 // HermiteIntegrator::reserveIntegratorMem() for every cluster, so r_min_mass holds whatever the

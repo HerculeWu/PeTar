@@ -5,7 +5,6 @@
 #include "hard_ptcl.hpp"
 #include "Common/binary_tree.h"
 #include "tidal_tensor.hpp"
-#include "stig_neighbor_init.hpp"
 
 
 //! Perturber class for AR integration
@@ -15,7 +14,7 @@ public:
     TidalTensor* soft_pert;  ///> soft perturbation 
     Float soft_pert_min; ///> minimum soft perturbation
 
-    ARPerturber(): NB(), soft_pert(NULL), soft_pert_min(Float(0.0)) { stig::initNeighborRMinMass<NB>(this, 1); } // stig_neighbor_init.hpp
+    ARPerturber(): NB(), soft_pert(NULL), soft_pert_min(Float(0.0)) {}
 
     //! clear function
     void clear() {
