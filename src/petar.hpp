@@ -4005,7 +4005,9 @@ public:
 #endif
 #endif            
             
+            STIG_PROF_HARD_BEGIN;
             drift(dt_drift);
+            STIG_PROF_HARD_END;
 
             // update stat time 
             stat.time = system_hard_one_cluster.getTimeOrigin();
