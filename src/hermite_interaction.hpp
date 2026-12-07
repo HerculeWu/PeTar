@@ -2,6 +2,14 @@
 
 #include "Common/Float.h"
 #include "changeover.hpp"
+#include "hard_breakdown_profile.hpp"
+#include "hermite_nb.hpp"
+#ifdef HERMITE_NB_SOA
+#include "hermite_nb_soa.hpp"
+#endif
+#ifdef HERMITE_NB_Q
+#include "hermite_nb_q.hpp"
+#endif
 
 //! hermite interaction class 
 class HermiteInteraction{
@@ -27,6 +35,35 @@ public:
              <<"G     : "<<gravitational_constant<<std::endl;
     }    
 
+#ifdef HERMITE_NB_SOA
+    // hooks for the patched SDAR copies of test/stig/hermite_nb (hermite_nb_soa.hpp)
+    typedef hnb::SoA SoA;
+    template<class Tpi>
+    inline Float calcAccJerkPairSingleSingleSoA(H4::ForceH4& _fi, const Tpi& _pi, const hnb::SoAView& _s, const int _k) {
+        return hnb::pairSoA(_fi, _pi, _s, _k, eps_sq, gravitational_constant);
+    }
+    template<class Tpi>
+    inline void calcAccJerkSingleListSoA(H4::ForceH4& _fi, const Tpi& _pi, const long long _pid, const hnb::SoAView& _s, const int _n, Float* _r2) {
+        hnb::listSoA(_fi, _pi, _pid, _s, _n, _r2, eps_sq, gravitational_constant);
+    }
+#endif
+#ifdef HERMITE_NB_Q
+    // hooks for the SDAR copy .build/hnbd/sdar_Q (diagnosis 2026-12-05, hermite_nb_q.hpp)
+    typedef hnb::QBlk QBlk;
+    template<class Tp>
+    static void qSet(QBlk& _b, const int _l, const Tp& _p, const Float _crit, const bool _flag, const Float _pm, const int _j) {
+        hnb::qSet(_b, _l, _p, _crit, _flag, _pm, _j);
+    }
+    template<class Tpi>
+    inline Float calcAccJerkPairSingleSingleQ(H4::ForceH4& _fi, const Tpi& _pi, const QBlk& _b, const int _l) {
+        return hnb::pairSoA(_fi, _pi, _b, _l, eps_sq, gravitational_constant);
+    }
+    template<class Tpi>
+    inline void calcAccJerkSingleListQ(H4::ForceH4& _fi, const Tpi& _pi, const long long _pid, const QBlk* _q, const int _n, Float* _r2) {
+        hnb::listQ(_fi, _pi, _pid, _q, _n, _r2, eps_sq, gravitational_constant);
+    }
+#endif
+
     //! calculate separation square between i and j particles
     /*!
       @param[in]: _pi: particle i
@@ -36,10 +73,12 @@ public:
     template<class Tpi, class Tpj>
     inline Float calcR2Pair(const Tpi& _pi,
                             const Tpj& _pj) {
+        HBP_PAIR(&_pi);
         const Float dr[3] = {_pj.pos[0]-_pi.pos[0], 
                              _pj.pos[1]-_pi.pos[1],
                              _pj.pos[2]-_pi.pos[2]};
         Float dr2 = dr[0]*dr[0] + dr[1]*dr[1] + dr[2]*dr[2];
+        HNB_COUNT(R2ONLY, (const H4::ForceH4*)nullptr, dr2 + eps_sq, hnb::RMax().P(_pi).P(_pj));
         return dr2;
     }
 
@@ -54,11 +93,23 @@ public:
     inline Float calcAccJerkPairSingleSingle(H4::ForceH4& _fi,
                                              const Tpi& _pi,
                                              const Tpj& _pj) {
+        HBP_PAIR(&_fi);
         const Float dr[3] = {_pj.pos[0]-_pi.pos[0], 
                              _pj.pos[1]-_pi.pos[1],
                              _pj.pos[2]-_pi.pos[2]};
         Float dr2 = dr[0]*dr[0] + dr[1]*dr[1] + dr[2]*dr[2];
         Float dr2_eps = dr2 + eps_sq;
+#ifdef HNB_DIAG_FAR
+        // diagnosis 2026-12-05 (measurement only, potential not bitwise): far test before sqrt;
+        // 2: far potential -G m pot_off without sqrt and division, 3: far pair adds nothing
+        if (hnb::far(dr2_eps, std::max(_pi.changeover.getRout(), _pj.changeover.getRout()))) {
+#if HNB_DIAG_FAR == 2
+            const Float po = (_pi.changeover.getRout() > _pj.changeover.getRout()) ? _pi.changeover.getPotOff() : _pj.changeover.getPotOff();
+            _fi.pot += - gravitational_constant*_pj.mass*po;
+#endif
+            return dr2;
+        }
+#endif
         const Float dv[3] = {_pj.vel[0] - _pi.vel[0],
                              _pj.vel[1] - _pi.vel[1],
                              _pj.vel[2] - _pi.vel[2]};
@@ -67,6 +118,10 @@ public:
         ASSERT(r>0.0);
         const Float rinv = 1.0/r;
         const Float drdot = drdv*rinv;
+        HNB_COUNT(SS, &_fi, dr2_eps, hnb::RMax().P(_pi).P(_pj));
+#ifdef HERMITE_NB_FAR_SKIP
+        if (hnb::far(dr2_eps, std::max(_pi.changeover.getRout(), _pj.changeover.getRout()))) { hnb::potFarSS(_fi, gravitational_constant, _pi, _pj, r, rinv); return dr2; }
+#endif
         const Float kp = ChangeOver::calcPotWTwo(_pi.changeover,_pj.changeover, r);
         const Float k = ChangeOver::calcAcc0WTwo(_pi.changeover, _pj.changeover, r);
         const Float kdot = ChangeOver::calcAcc1WTwo(_pi.changeover, _pj.changeover, r, drdot);
@@ -105,6 +160,7 @@ public:
     inline Float calcAccJerkPairSingleGroupMember(H4::ForceH4& _fi,
                                                   const Tpi& _pi,
                                                   const Tgroup& _gj) {
+        HBP_PAIR(&_fi);
         const int n_member = _gj.particles.getSize();
         auto* member_adr = _gj.particles.getOriginAddressArray();
         Float r2_min = NUMERIC_FLOAT_MAX;
@@ -124,6 +180,10 @@ public:
             ASSERT(r>0.0);
             const Float rinv = 1.0/r;
             const Float drdot = drdv*rinv;
+            HNB_COUNT(S_RES, &_fi, dr2_eps, hnb::RMax().P(_pi).P(pj));
+#ifdef HERMITE_NB_FAR_SKIP
+            if (hnb::far(dr2_eps, std::max(_pi.changeover.getRout(), pj.changeover.getRout()))) { hnb::potFarSS(_fi, gravitational_constant, _pi, pj, r, rinv); r2_min = std::min(r2_min, dr2); continue; }
+#endif
             const Float kp = ChangeOver::calcPotWTwo(_pi.changeover, pj.changeover, r);
             const Float k = ChangeOver::calcAcc0WTwo(_pi.changeover, pj.changeover, r);
             const Float kdot = ChangeOver::calcAcc1WTwo(_pi.changeover, pj.changeover, r, drdot);
@@ -166,6 +226,7 @@ public:
                                               const Tpi& _pi,
                                               const Tgroup& _gj,
                                               const Tpcmj& _pj) {
+        HBP_PAIR(&_fi);
         const Float dr[3] = {_pj.pos[0]-_pi.pos[0], 
                              _pj.pos[1]-_pi.pos[1],
                              _pj.pos[2]-_pi.pos[2]};
@@ -180,6 +241,10 @@ public:
         const Float rinv = 1.0/r;
         const Float drdot = drdv*rinv;
 
+        HNB_COUNT(S_CM, &_fi, dr2_eps, hnb::RMax().P(_pi).G(_gj));
+#ifdef HERMITE_NB_FAR_SKIP
+        if (hnb::far(dr2_eps, std::max(_pi.changeover.getRout(), hnb::groupRoutMax(_gj)))) { hnb::potFarSCM(_fi, gravitational_constant, _pi, _gj, r, rinv); return dr2; }
+#endif
         Float mkp = 0.0;
         Float mk = 0.0;
         Float mkdot = 0.0;
@@ -225,6 +290,7 @@ public:
                                               const Tgroup& _gi,
                                               const Tpcmi& _pi,
                                               const Tpj& _pj) {
+        HBP_PAIR(&_fi);
         const Float dr[3] = {_pj.pos[0]-_pi.pos[0], 
                              _pj.pos[1]-_pi.pos[1],
                              _pj.pos[2]-_pi.pos[2]};
@@ -239,6 +305,10 @@ public:
         const Float rinv = 1.0/r;
         const Float drdot = drdv*rinv;
 
+        HNB_COUNT(CM_S, &_fi, dr2_eps, hnb::RMax().P(_pi).P(_pj).G(_gi));
+#ifdef HERMITE_NB_FAR_SKIP
+        if (hnb::far(dr2_eps, std::max(std::max(_pi.changeover.getRout(), _pj.changeover.getRout()), hnb::groupRoutMax(_gi)))) { hnb::potFarCMS(_fi, gravitational_constant, _gi, _pi, _pj, r, rinv); return dr2; }
+#endif
         Float kp = 0.0;
         Float k = 0.0;
         Float kdot = 0.0;
@@ -290,10 +360,14 @@ public:
                                                    const Tgroup& _gi,
                                                    const Tpi& _pi,
                                                    const Tgroup& _gj) {
+        HBP_PAIR(&_fi);
         const int n_member = _gj.particles.getSize();
         auto* member_adr = _gj.particles.getOriginAddressArray();
         Float r2_min = NUMERIC_FLOAT_MAX;
         ASSERT(_gi.particles.cm.mass==_pi.mass);
+#ifdef HERMITE_NB_FAR_SKIP
+        const Float hnb_rout_gi = std::max(_pi.changeover.getRout(), hnb::groupRoutMax(_gi));
+#endif
         for (int i=0; i<n_member; i++) {
             const auto& pj = *member_adr[i];
             ASSERT(_pi.id!=pj.id);
@@ -310,6 +384,10 @@ public:
             ASSERT(r>0.0);
             const Float rinv = 1.0/r;
             const Float drdot = drdv*rinv;
+            HNB_COUNT(CM_RES, &_fi, dr2_eps, hnb::RMax().P(_pi).P(pj).G(_gi));
+#ifdef HERMITE_NB_FAR_SKIP
+            if (hnb::far(dr2_eps, std::max(hnb_rout_gi, pj.changeover.getRout()))) { hnb::potFarCMS(_fi, gravitational_constant, _gi, _pi, pj, r, rinv); r2_min = std::min(r2_min, dr2); continue; }
+#endif
 
             Float k = 0.0;
             Float kdot = 0.0;
@@ -364,6 +442,7 @@ public:
                                                const Tpcmi& _pi,
                                                const Tgroup& _gj,
                                                const Tpcmj& _pj) {
+        HBP_PAIR(&_fi);
         const Float dr[3] = {_pj.pos[0]-_pi.pos[0], 
                              _pj.pos[1]-_pi.pos[1],
                              _pj.pos[2]-_pi.pos[2]};
@@ -378,6 +457,10 @@ public:
         const Float rinv = 1.0/r;
         const Float drdot = drdv*rinv;
 
+        HNB_COUNT(CM_CM, &_fi, dr2_eps, hnb::RMax().G(_gi).G(_gj));
+#ifdef HERMITE_NB_FAR_SKIP
+        if (hnb::far(dr2_eps, std::max(hnb::groupRoutMax(_gi), hnb::groupRoutMax(_gj)))) { hnb::potFarCMCM(_fi, gravitational_constant, _gi, _pi, _gj, r, rinv); return dr2; }
+#endif
         // pj.mass * k
         Float mk = 0.0;
         Float mkdot = 0.0;

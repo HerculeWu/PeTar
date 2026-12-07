@@ -95,6 +95,12 @@ public:
         return r_out_;
     }
 
+    //! get norm = 1/(r_out-r_in) and coff = (r_out-r_in)/(r_out+r_in) (used by test/stig/ar_cost_diag and ar_pert_tensor.hpp)
+    const Float &getNorm() const { return norm_; }
+    const Float &getCoff() const { return coff_; }
+    //! get pot_off = 2/(r_out+r_in) (used by hermite_nb_soa.hpp)
+    const Float &getPotOff() const { return pot_off_; }
+
     void print(std::ostream & _fout) const{
         _fout<<" r_in="<<r_in_
              <<" r_out="<<r_out_;
