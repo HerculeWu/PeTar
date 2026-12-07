@@ -1,0 +1,55 @@
+diff --git a/src/AR/time_sync_secant.h b/src/AR/time_sync_secant.h
+index 3598989..6d8f919 100644
+--- a/src/AR/time_sync_secant.h
++++ b/src/AR/time_sync_secant.h
+@@ -15,7 +15,9 @@
+ // Fallbacks (each makes the call run the original end-time logic):
+ //   A (before the call): kappa = dt x max over member pairs of max(|v|/|r|, sqrt(G m / r^3)) > kappa_max
+ //   B (after the call):  |dE / E_pot| of the call > energy_error_max: the call-start state is restored and the
+-//                        call is redone. Not applied when the call had an interrupt.
++//                        call is redone. Only for two-member groups (the case the threshold was calibrated on; in
++//                        groups of 3 or more members it fired in about half of the calls without gain). Not applied
++//                        when the call had an interrupt.
+ // For the record only (not used for the decision), the alternative criterion dt x g > ds (regular ds at the call
+ // start) is counted against kappa > kappa_max.
+ #include <algorithm>
+@@ -42,14 +44,15 @@ namespace AR {
+         UInt64 fallback_kappa;    ///> calls run with the original logic by fallback A
+         UInt64 fallback_energy;   ///> calls redone with the original logic by fallback B
+         UInt64 check_skipped;     ///> secant calls with an interrupt (fallback B not checked)
++        UInt64 secant_multi;      ///> secant calls of groups with 3 or more members (fallback B not applied)
+         UInt64 alt_only;          ///> record: dt g > ds but kappa <= kappa_max
+         UInt64 kappa_only;        ///> record: kappa > kappa_max but dt g <= ds
+ 
+         TimeSyncSecantCount() { clear(); }
+-        void clear() { secant = fallback_kappa = fallback_energy = check_skipped = alt_only = kappa_only = 0; }
++        void clear() { secant = fallback_kappa = fallback_energy = check_skipped = secant_multi = alt_only = kappa_only = 0; }
+         void add(const TimeSyncSecantCount& _c) {
+             secant += _c.secant; fallback_kappa += _c.fallback_kappa; fallback_energy += _c.fallback_energy;
+-            check_skipped += _c.check_skipped; alt_only += _c.alt_only; kappa_only += _c.kappa_only;
++            check_skipped += _c.check_skipped; secant_multi += _c.secant_multi; alt_only += _c.alt_only; kappa_only += _c.kappa_only;
+         }
+     };
+ 
+@@ -171,7 +174,7 @@ namespace AR {
+     //! process-wide counters (sum over all integrators of this thread), for diagnostics
+     inline TimeSyncSecantCount& getTimeSyncSecantCountThread() { static thread_local TimeSyncSecantCount c; return c; }
+ 
+-    //! integrateToTime with the secant logic and fallbacks A and B; calls _ar.integrateToTimeCore(t_end, use_secant)
++    //! integrateToTime with the secant logic and fallbacks A and B (B only for two members); calls _ar.integrateToTimeCore(t_end, use_secant)
+     template <class Tsym>
+     auto integrateToTimeSecantWithFallback(Tsym& _ar, const Float _time_end) -> decltype(_ar.integrateToTimeCore(_time_end, false)) {
+         auto& par = _ar.manager->time_sync_secant;
+@@ -192,6 +195,12 @@ namespace AR {
+             return _ar.integrateToTimeCore(_time_end, false);
+         }
+ 
++        // 3 or more members: secant without fallback B, so no call-start backup
++        if (n>2) {
++            cnt.secant++; cnt.secant_multi++; cnt_thread.secant++; cnt_thread.secant_multi++;
++            return _ar.integrateToTimeCore(_time_end, true);
++        }
++
+         // call-start backup: integration data, binary tree (orbits, slow-down), ds and step option
+         Float bk[_ar.getBackupDataSize()];
+         _ar.backupIntData(bk);

@@ -1,0 +1,1200 @@
+diff --git a/src/changeover.hpp b/src/changeover.hpp
+index fefec321..8ae7e5ef 100644
+--- a/src/changeover.hpp
++++ b/src/changeover.hpp
+@@ -95,6 +95,12 @@ public:
+         return r_out_;
+     }
+ 
++    //! get norm = 1/(r_out-r_in) and coff = (r_out-r_in)/(r_out+r_in) (used by test/stig/ar_cost_diag and ar_pert_tensor.hpp)
++    const Float &getNorm() const { return norm_; }
++    const Float &getCoff() const { return coff_; }
++    //! get pot_off = 2/(r_out+r_in) (used by hermite_nb_soa.hpp)
++    const Float &getPotOff() const { return pot_off_; }
++
+     void print(std::ostream & _fout) const{
+         _fout<<" r_in="<<r_in_
+              <<" r_out="<<r_out_;
+diff --git a/src/hard_breakdown_profile.hpp b/src/hard_breakdown_profile.hpp
+new file mode 100644
+index 00000000..9a5aedcd
+--- /dev/null
++++ b/src/hard_breakdown_profile.hpp
+@@ -0,0 +1,260 @@
++#pragma once
++// Hard-step time breakdown (2026-12-04). Active only with -D HARD_BREAKDOWN_PROFILE; otherwise every
++// hook macro expands to nothing. Results: test/stig/hard_breakdown/RESULTS_hard_breakdown_2026-12-04.md
++//
++// Exclusive-time accounting with per-thread rdtsc accumulators. Each scope pushes a category; the time
++// between two hook events goes to the category on top of the stack, so nested scopes are not counted
++// twice and the categories sum to the time between begin() and end().
++//
++// Hooks:
++//   HBP_SCOPE(cat)   RAII scope (hard.hpp: Hermite step, AR, group changes, energy check;
++//                    ar_interaction.hpp: AR internal force, AR perturber force, slow-down perturbation)
++//   HBP_PAIR(key)    every Hermite pair-force call (hermite_interaction.hpp); key = address of the
++//                    i-particle force (or the i particle for calcR2Pair)
++//
++// Hermite neighbour force: the pair loops live in SDAR (calcAccJerkNBList), with no PeTar call at their
++// end. A force phase opens at the first pair call after any other hook, and rdtsc is read only when the
++// i particle changes (key changes), not per pair; the per-pair fast path is one compare and one
++// increment. When the next hook event closes the phase, the force
++// time = (start of the last i particle - phase start) + (pairs of the last i) x (mean cycles per pair
++// of completed i particles on this thread), capped at the elapsed time. The rest of the interval (the
++// Hermite corrector after the force loop) stays with the enclosing scope. The estimated part is
++// reported (tail). -D HARD_BREAKDOWN_EXACT_PAIR also reads rdtsc at every pair and reports the exact
++// tail next to the estimate (validation only: the extra rdtsc inflates the force time).
++//
++// AR internal force: called tens of millions of times at ~10 cycles each, so only every 16th call
++// per function (slot 0: two-body, slot 1: n-body) is timed (HBP_SCOPE_SAMPLED). finalize() moves
++// (untimed calls) x (mean timed cycles - rdtsc floor) from the enclosing category to AR_INT.
++//
++// Context: each category is also split by the nearest enclosing block scope (OTHER, HERM, AR_REST, GRP,
++// ENERGY), e.g. neighbour forces computed for new groups (GRP) versus in the Hermite step (HERM).
++
++#ifdef HARD_BREAKDOWN_PROFILE
++#include <cstdint>
++#include <algorithm>
++#include <cstdio>
++#include <x86intrin.h>
++
++namespace hbp {
++
++enum Cat { OTHER = 0, HERM, NBF, AR_INT, AR_PERT, AR_SDPERT, AR_REST, GRP, ENERGY, NCAT };
++static const char* const cat_name[NCAT] = {"other", "herm", "nbf", "ar_int", "ar_pert", "ar_sdpert", "ar_rest", "grp", "energy"};
++inline bool isBlock(const int c) { return c == OTHER || c == HERM || c == AR_REST || c == GRP || c == ENERGY; }
++
++// plain zero-initialised struct (no constructor), so thread_local access needs no TLS init guard
++struct State {
++    uint64_t acc[NCAT][NCAT];  // [category][context]
++    uint64_t calls[NCAT];
++    int stack[64];
++    int ctx[64];
++    int top;
++    uint64_t t_last;
++    bool active;
++    // force phase
++    bool fopen;
++    const void* f_key;
++    uint64_t f_t0, f_ti, f_done, f_cur, f_last;
++    uint64_t cpp_cyc, cpp_pairs;     // completed i particles: cycles and pairs
++    uint64_t n_pairs, n_phase, n_capped;
++    uint64_t tail_est, tail_exact;   // estimated part of the force time; exact (EXACT_PAIR only)
++    uint64_t t_begin, total;
++    // sampled scopes (AR internal force: tens of millions of short calls): every 16th call is timed
++    uint64_t smp_n[2], smp_k[2], smp_cyc[2];
++    uint64_t smp_u[2][NCAT][NCAT];   // untimed calls by [slot][enclosing category][context]
++    uint64_t floor_cyc;              // min cycles between two consecutive rdtsc reads
++};
++
++inline thread_local State g_state;  // C++17 inline variable, constant (zero) initialised
++inline State& st() { return g_state; }
++
++inline void charge(State& s, const uint64_t now) {
++    s.acc[s.stack[s.top]][s.ctx[s.top]] += now - s.t_last;
++    s.t_last = now;
++}
++
++inline void closeForce(State& s, const uint64_t now) {
++    if (!s.fopen) return;
++    s.fopen = false;
++    s.f_key = nullptr;
++    s.n_pairs += s.f_cur;
++    const uint64_t cyc_done = s.f_ti - s.f_t0;
++    if (s.f_done > 0) { s.cpp_cyc += cyc_done; s.cpp_pairs += s.f_done; }
++    const uint64_t elapsed = now - s.f_t0;
++    uint64_t tail = s.cpp_pairs > 0 ? (uint64_t)((double)s.cpp_cyc / (double)s.cpp_pairs * (double)s.f_cur) : now - s.f_ti;
++    uint64_t est = cyc_done + tail;
++    if (est > elapsed) { est = elapsed; tail = elapsed - cyc_done; s.n_capped++; }
++    s.tail_est += tail;
++#ifdef HARD_BREAKDOWN_EXACT_PAIR
++    s.tail_exact += s.f_last - s.f_ti;
++#endif
++    s.acc[NBF][s.ctx[s.top]] += est;
++    s.t_last = s.f_t0 + est;  // the rest of the interval goes to the enclosing scope
++    s.f_cur = 0;
++}
++
++inline void push(const int c) {
++    State& s = st();
++    if (!s.active) return;
++    const uint64_t now = __rdtsc();
++    closeForce(s, now);
++    charge(s, now);
++    s.top++;
++    s.stack[s.top] = c;
++    s.ctx[s.top] = isBlock(c) ? c : s.ctx[s.top - 1];
++    s.calls[c]++;
++}
++
++inline void pop() {
++    State& s = st();
++    if (!s.active) return;
++    const uint64_t now = __rdtsc();
++    closeForce(s, now);
++    charge(s, now);
++    s.top--;
++}
++
++//! slow path of pair(): first pair of a force phase or a new i particle (or profile inactive)
++__attribute__((noinline)) inline void pairNewKey(State& s, const void* key) {
++    if (!s.active) return;
++    const uint64_t now = __rdtsc();
++    if (!s.fopen) {
++        charge(s, now);
++        s.fopen = true;
++        s.f_t0 = s.f_ti = s.f_last = now;
++        s.f_done = 0;
++        s.n_phase++;
++        s.calls[NBF]++;
++    } else {
++        s.f_ti = now;
++        s.f_done += s.f_cur;
++    }
++    s.n_pairs += s.f_cur;
++    s.f_cur = 1;
++    s.f_key = key;
++}
++
++//! every Hermite pair-force call: fast path is one compare and one increment
++inline void pair(const void* key) {
++    State& s = st();
++    if (__builtin_expect(key == s.f_key, 1)) s.f_cur++;
++    else pairNewKey(s, key);
++#ifdef HARD_BREAKDOWN_EXACT_PAIR
++    s.f_last = __rdtsc();
++#endif
++}
++
++//! n Hermite pairs in one call (hermite_nb_soa.hpp list kernel)
++inline void pairN(const void* key, const uint64_t n) {
++    State& s = st();
++    if (n == 0) return;
++    if (key == s.f_key) s.f_cur += n;
++    else { pairNewKey(s, key); if (s.active) s.f_cur += n - 1; }
++}
++
++//! start of one timed region (one cluster: initial + integrateToTime + write back)
++inline void begin() {
++    State& s = st();
++    s.active = true;
++    s.top = 0;
++    s.stack[0] = OTHER;
++    s.ctx[0] = OTHER;
++    s.fopen = false;
++    s.f_key = nullptr;
++    s.t_begin = s.t_last = __rdtsc();
++}
++
++//! timed only for every 16th call per slot; the untimed calls are estimated in finalize()
++struct SampledScope {
++    bool on;
++    int slot;
++    uint64_t t0;
++    SampledScope(const int c, const int _slot) : on(false), slot(_slot), t0(0) {
++        State& s = st();
++        if (!s.active) return;
++        if ((s.smp_n[slot]++ & 15) == 0) {
++            on = true;
++            push(c);
++            t0 = s.t_last;
++        } else s.smp_u[slot][s.stack[s.top]][s.ctx[s.top]]++;
++    }
++    ~SampledScope() {
++        if (!on) return;
++        State& s = st();
++        pop();
++        s.smp_cyc[slot] += s.t_last - t0;
++        s.smp_k[slot]++;
++    }
++};
++
++inline void end() {
++    State& s = st();
++    const uint64_t now = __rdtsc();
++    closeForce(s, now);
++    charge(s, now);
++    s.total += now - s.t_begin;
++    s.active = false;
++}
++
++//! one line per category: cycles summed over contexts, then per context
++//! move the estimated time of the untimed sampled calls (mean of the timed calls minus the rdtsc floor)
++//! from the enclosing category to the sampled category (AR_INT); call once before print()
++inline void finalize(const int c = AR_INT) {
++    State& s = st();
++    uint64_t a = __rdtsc(), fl = ~0ull;
++    for (int k = 0; k < 1000; k++) { const uint64_t b = __rdtsc(); if (b - a < fl) fl = b - a; a = b; }
++    s.floor_cyc = fl;
++    for (int slot = 0; slot < 2; slot++) {
++        if (s.smp_k[slot] == 0) continue;
++        const double mean = std::max(0.0, (double)s.smp_cyc[slot] / (double)s.smp_k[slot] - (double)fl);
++        for (int p = 0; p < NCAT; p++)
++            for (int x = 0; x < NCAT; x++) {
++                if (s.smp_u[slot][p][x] == 0) continue;
++                uint64_t e = (uint64_t)(mean * (double)s.smp_u[slot][p][x]);
++                if (e > s.acc[p][x]) e = s.acc[p][x];
++                s.acc[p][x] -= e;
++                s.acc[c][x] += e;
++            }
++        s.calls[c] += s.smp_n[slot] - s.smp_k[slot];
++    }
++}
++
++inline void print(FILE* fp, const char* tag) {
++    State& s = st();
++    std::fprintf(fp, "HBP %s sampled n %llu %llu timed %llu %llu cyc %llu %llu floor %llu\n", tag,
++                 (unsigned long long)s.smp_n[0], (unsigned long long)s.smp_n[1], (unsigned long long)s.smp_k[0],
++                 (unsigned long long)s.smp_k[1], (unsigned long long)s.smp_cyc[0], (unsigned long long)s.smp_cyc[1],
++                 (unsigned long long)s.floor_cyc);
++    std::fprintf(fp, "HBP %s total %llu pairs %llu phases %llu capped %llu tail_est %llu tail_exact %llu\n", tag,
++                 (unsigned long long)s.total, (unsigned long long)s.n_pairs, (unsigned long long)s.n_phase,
++                 (unsigned long long)s.n_capped, (unsigned long long)s.tail_est, (unsigned long long)s.tail_exact);
++    for (int c = 0; c < NCAT; c++) {
++        uint64_t sum = 0;
++        for (int x = 0; x < NCAT; x++) sum += s.acc[c][x];
++        std::fprintf(fp, "HBP %s cat %s %llu calls %llu ctx", tag, cat_name[c], (unsigned long long)sum, (unsigned long long)s.calls[c]);
++        for (int x = 0; x < NCAT; x++) if (isBlock(x)) std::fprintf(fp, " %s=%llu", cat_name[x], (unsigned long long)s.acc[c][x]);
++        std::fprintf(fp, "\n");
++    }
++}
++
++struct Scope {
++    explicit Scope(const int c) { push(c); }
++    ~Scope() { pop(); }
++};
++
++}  // namespace hbp
++
++#define HBP_CAT2(a, b) a##b
++#define HBP_CAT(a, b) HBP_CAT2(a, b)
++#define HBP_SCOPE(c) hbp::Scope HBP_CAT(hbp_scope_, __LINE__)(c)
++#define HBP_PAIR(key) hbp::pair((const void*)(key))
++#define HBP_PAIRN(key, n) hbp::pairN((const void*)(key), (uint64_t)(n))
++#define HBP_SCOPE_SAMPLED(c, slot) hbp::SampledScope HBP_CAT(hbp_scope_, __LINE__)(c, slot)
++
++#else
++
++#define HBP_SCOPE(c)
++#define HBP_PAIR(key)
++#define HBP_PAIRN(key, n)
++#define HBP_SCOPE_SAMPLED(c, slot)
++
++#endif
+diff --git a/src/hermite_interaction.hpp b/src/hermite_interaction.hpp
+index df2fe973..32e8fffc 100644
+--- a/src/hermite_interaction.hpp
++++ b/src/hermite_interaction.hpp
+@@ -2,6 +2,14 @@
+ 
+ #include "Common/Float.h"
+ #include "changeover.hpp"
++#include "hard_breakdown_profile.hpp"
++#include "hermite_nb.hpp"
++#ifdef HERMITE_NB_SOA
++#include "hermite_nb_soa.hpp"
++#endif
++#ifdef HERMITE_NB_Q
++#include "hermite_nb_q.hpp"
++#endif
+ 
+ //! hermite interaction class 
+ class HermiteInteraction{
+@@ -27,6 +35,35 @@ public:
+              <<"G     : "<<gravitational_constant<<std::endl;
+     }    
+ 
++#ifdef HERMITE_NB_SOA
++    // hooks for the patched SDAR copies of test/stig/hermite_nb (hermite_nb_soa.hpp)
++    typedef hnb::SoA SoA;
++    template<class Tpi>
++    inline Float calcAccJerkPairSingleSingleSoA(H4::ForceH4& _fi, const Tpi& _pi, const hnb::SoAView& _s, const int _k) {
++        return hnb::pairSoA(_fi, _pi, _s, _k, eps_sq, gravitational_constant);
++    }
++    template<class Tpi>
++    inline void calcAccJerkSingleListSoA(H4::ForceH4& _fi, const Tpi& _pi, const long long _pid, const hnb::SoAView& _s, const int _n, Float* _r2) {
++        hnb::listSoA(_fi, _pi, _pid, _s, _n, _r2, eps_sq, gravitational_constant);
++    }
++#endif
++#ifdef HERMITE_NB_Q
++    // hooks for the SDAR copy .build/hnbd/sdar_Q (diagnosis 2026-12-05, hermite_nb_q.hpp)
++    typedef hnb::QBlk QBlk;
++    template<class Tp>
++    static void qSet(QBlk& _b, const int _l, const Tp& _p, const Float _crit, const bool _flag, const Float _pm, const int _j) {
++        hnb::qSet(_b, _l, _p, _crit, _flag, _pm, _j);
++    }
++    template<class Tpi>
++    inline Float calcAccJerkPairSingleSingleQ(H4::ForceH4& _fi, const Tpi& _pi, const QBlk& _b, const int _l) {
++        return hnb::pairSoA(_fi, _pi, _b, _l, eps_sq, gravitational_constant);
++    }
++    template<class Tpi>
++    inline void calcAccJerkSingleListQ(H4::ForceH4& _fi, const Tpi& _pi, const long long _pid, const QBlk* _q, const int _n, Float* _r2) {
++        hnb::listQ(_fi, _pi, _pid, _q, _n, _r2, eps_sq, gravitational_constant);
++    }
++#endif
++
+     //! calculate separation square between i and j particles
+     /*!
+       @param[in]: _pi: particle i
+@@ -36,10 +73,12 @@ public:
+     template<class Tpi, class Tpj>
+     inline Float calcR2Pair(const Tpi& _pi,
+                             const Tpj& _pj) {
++        HBP_PAIR(&_pi);
+         const Float dr[3] = {_pj.pos[0]-_pi.pos[0], 
+                              _pj.pos[1]-_pi.pos[1],
+                              _pj.pos[2]-_pi.pos[2]};
+         Float dr2 = dr[0]*dr[0] + dr[1]*dr[1] + dr[2]*dr[2];
++        HNB_COUNT(R2ONLY, (const H4::ForceH4*)nullptr, dr2 + eps_sq, hnb::RMax().P(_pi).P(_pj));
+         return dr2;
+     }
+ 
+@@ -54,11 +93,23 @@ public:
+     inline Float calcAccJerkPairSingleSingle(H4::ForceH4& _fi,
+                                              const Tpi& _pi,
+                                              const Tpj& _pj) {
++        HBP_PAIR(&_fi);
+         const Float dr[3] = {_pj.pos[0]-_pi.pos[0], 
+                              _pj.pos[1]-_pi.pos[1],
+                              _pj.pos[2]-_pi.pos[2]};
+         Float dr2 = dr[0]*dr[0] + dr[1]*dr[1] + dr[2]*dr[2];
+         Float dr2_eps = dr2 + eps_sq;
++#ifdef HNB_DIAG_FAR
++        // diagnosis 2026-12-05 (measurement only, potential not bitwise): far test before sqrt;
++        // 2: far potential -G m pot_off without sqrt and division, 3: far pair adds nothing
++        if (hnb::far(dr2_eps, std::max(_pi.changeover.getRout(), _pj.changeover.getRout()))) {
++#if HNB_DIAG_FAR == 2
++            const Float po = (_pi.changeover.getRout() > _pj.changeover.getRout()) ? _pi.changeover.getPotOff() : _pj.changeover.getPotOff();
++            _fi.pot += - gravitational_constant*_pj.mass*po;
++#endif
++            return dr2;
++        }
++#endif
+         const Float dv[3] = {_pj.vel[0] - _pi.vel[0],
+                              _pj.vel[1] - _pi.vel[1],
+                              _pj.vel[2] - _pi.vel[2]};
+@@ -67,6 +118,10 @@ public:
+         ASSERT(r>0.0);
+         const Float rinv = 1.0/r;
+         const Float drdot = drdv*rinv;
++        HNB_COUNT(SS, &_fi, dr2_eps, hnb::RMax().P(_pi).P(_pj));
++#ifdef HERMITE_NB_FAR_SKIP
++        if (hnb::far(dr2_eps, std::max(_pi.changeover.getRout(), _pj.changeover.getRout()))) { hnb::potFarSS(_fi, gravitational_constant, _pi, _pj, r, rinv); return dr2; }
++#endif
+         const Float kp = ChangeOver::calcPotWTwo(_pi.changeover,_pj.changeover, r);
+         const Float k = ChangeOver::calcAcc0WTwo(_pi.changeover, _pj.changeover, r);
+         const Float kdot = ChangeOver::calcAcc1WTwo(_pi.changeover, _pj.changeover, r, drdot);
+@@ -105,6 +160,7 @@ public:
+     inline Float calcAccJerkPairSingleGroupMember(H4::ForceH4& _fi,
+                                                   const Tpi& _pi,
+                                                   const Tgroup& _gj) {
++        HBP_PAIR(&_fi);
+         const int n_member = _gj.particles.getSize();
+         auto* member_adr = _gj.particles.getOriginAddressArray();
+         Float r2_min = NUMERIC_FLOAT_MAX;
+@@ -124,6 +180,10 @@ public:
+             ASSERT(r>0.0);
+             const Float rinv = 1.0/r;
+             const Float drdot = drdv*rinv;
++            HNB_COUNT(S_RES, &_fi, dr2_eps, hnb::RMax().P(_pi).P(pj));
++#ifdef HERMITE_NB_FAR_SKIP
++            if (hnb::far(dr2_eps, std::max(_pi.changeover.getRout(), pj.changeover.getRout()))) { hnb::potFarSS(_fi, gravitational_constant, _pi, pj, r, rinv); r2_min = std::min(r2_min, dr2); continue; }
++#endif
+             const Float kp = ChangeOver::calcPotWTwo(_pi.changeover, pj.changeover, r);
+             const Float k = ChangeOver::calcAcc0WTwo(_pi.changeover, pj.changeover, r);
+             const Float kdot = ChangeOver::calcAcc1WTwo(_pi.changeover, pj.changeover, r, drdot);
+@@ -166,6 +226,7 @@ public:
+                                               const Tpi& _pi,
+                                               const Tgroup& _gj,
+                                               const Tpcmj& _pj) {
++        HBP_PAIR(&_fi);
+         const Float dr[3] = {_pj.pos[0]-_pi.pos[0], 
+                              _pj.pos[1]-_pi.pos[1],
+                              _pj.pos[2]-_pi.pos[2]};
+@@ -180,6 +241,10 @@ public:
+         const Float rinv = 1.0/r;
+         const Float drdot = drdv*rinv;
+ 
++        HNB_COUNT(S_CM, &_fi, dr2_eps, hnb::RMax().P(_pi).G(_gj));
++#ifdef HERMITE_NB_FAR_SKIP
++        if (hnb::far(dr2_eps, std::max(_pi.changeover.getRout(), hnb::groupRoutMax(_gj)))) { hnb::potFarSCM(_fi, gravitational_constant, _pi, _gj, r, rinv); return dr2; }
++#endif
+         Float mkp = 0.0;
+         Float mk = 0.0;
+         Float mkdot = 0.0;
+@@ -225,6 +290,7 @@ public:
+                                               const Tgroup& _gi,
+                                               const Tpcmi& _pi,
+                                               const Tpj& _pj) {
++        HBP_PAIR(&_fi);
+         const Float dr[3] = {_pj.pos[0]-_pi.pos[0], 
+                              _pj.pos[1]-_pi.pos[1],
+                              _pj.pos[2]-_pi.pos[2]};
+@@ -239,6 +305,10 @@ public:
+         const Float rinv = 1.0/r;
+         const Float drdot = drdv*rinv;
+ 
++        HNB_COUNT(CM_S, &_fi, dr2_eps, hnb::RMax().P(_pi).P(_pj).G(_gi));
++#ifdef HERMITE_NB_FAR_SKIP
++        if (hnb::far(dr2_eps, std::max(std::max(_pi.changeover.getRout(), _pj.changeover.getRout()), hnb::groupRoutMax(_gi)))) { hnb::potFarCMS(_fi, gravitational_constant, _gi, _pi, _pj, r, rinv); return dr2; }
++#endif
+         Float kp = 0.0;
+         Float k = 0.0;
+         Float kdot = 0.0;
+@@ -290,10 +360,14 @@ public:
+                                                    const Tgroup& _gi,
+                                                    const Tpi& _pi,
+                                                    const Tgroup& _gj) {
++        HBP_PAIR(&_fi);
+         const int n_member = _gj.particles.getSize();
+         auto* member_adr = _gj.particles.getOriginAddressArray();
+         Float r2_min = NUMERIC_FLOAT_MAX;
+         ASSERT(_gi.particles.cm.mass==_pi.mass);
++#ifdef HERMITE_NB_FAR_SKIP
++        const Float hnb_rout_gi = std::max(_pi.changeover.getRout(), hnb::groupRoutMax(_gi));
++#endif
+         for (int i=0; i<n_member; i++) {
+             const auto& pj = *member_adr[i];
+             ASSERT(_pi.id!=pj.id);
+@@ -310,6 +384,10 @@ public:
+             ASSERT(r>0.0);
+             const Float rinv = 1.0/r;
+             const Float drdot = drdv*rinv;
++            HNB_COUNT(CM_RES, &_fi, dr2_eps, hnb::RMax().P(_pi).P(pj).G(_gi));
++#ifdef HERMITE_NB_FAR_SKIP
++            if (hnb::far(dr2_eps, std::max(hnb_rout_gi, pj.changeover.getRout()))) { hnb::potFarCMS(_fi, gravitational_constant, _gi, _pi, pj, r, rinv); r2_min = std::min(r2_min, dr2); continue; }
++#endif
+ 
+             Float k = 0.0;
+             Float kdot = 0.0;
+@@ -364,6 +442,7 @@ public:
+                                                const Tpcmi& _pi,
+                                                const Tgroup& _gj,
+                                                const Tpcmj& _pj) {
++        HBP_PAIR(&_fi);
+         const Float dr[3] = {_pj.pos[0]-_pi.pos[0], 
+                              _pj.pos[1]-_pi.pos[1],
+                              _pj.pos[2]-_pi.pos[2]};
+@@ -378,6 +457,10 @@ public:
+         const Float rinv = 1.0/r;
+         const Float drdot = drdv*rinv;
+ 
++        HNB_COUNT(CM_CM, &_fi, dr2_eps, hnb::RMax().G(_gi).G(_gj));
++#ifdef HERMITE_NB_FAR_SKIP
++        if (hnb::far(dr2_eps, std::max(hnb::groupRoutMax(_gi), hnb::groupRoutMax(_gj)))) { hnb::potFarCMCM(_fi, gravitational_constant, _gi, _pi, _gj, r, rinv); return dr2; }
++#endif
+         // pj.mass * k
+         Float mk = 0.0;
+         Float mkdot = 0.0;
+diff --git a/src/hermite_nb.hpp b/src/hermite_nb.hpp
+new file mode 100644
+index 00000000..38dc897f
+--- /dev/null
++++ b/src/hermite_nb.hpp
+@@ -0,0 +1,165 @@
++#pragma once
++// Hermite neighbour force tests (2026-12-04, test/stig/hermite_nb). Hooks used by hermite_interaction.hpp.
++//
++// -D HERMITE_NB_COUNT     count pairs by distance class and the number of j inside r_out per i evaluation
++//                         (measurement only; printed by hnb::count_print, called from the replay tool)
++// -D HERMITE_NB_FAR_SKIP  option A: when r^2 > (largest r_out of all changeovers of the pair)^2 (1 + margin),
++//                         skip the changeover polynomials and the jerk. Every changeover then has x >= 1,
++//                         so W_acc0 = W_acc1 = 0 exactly and acc0/acc1 only receive +-0 (no change, the
++//                         accumulators start at +0 and never become -0). The potential keeps the original
++//                         path (sqrt, calcPotWTwo = pot_off * r), so results are bitwise identical.
++// Without these macros nothing here is used.
++#include <cstdio>
++#include <cstdint>
++#include <cmath>
++#include "Common/Float.h"
++#include "changeover.hpp"
++#include "Hermite/hermite_particle.h"
++
++namespace hnb {
++
++// relative margin on r^2: guarantees x = (r - r_in) norm >= 1 in floating point (round-off is ~1e-16)
++constexpr Float far_margin = 1e-10;
++
++#ifdef HNB_QB_SKIPSTAT
++struct FarStat { unsigned long long calls = 0, hit = 0; };   // measurement only: option A hits outside the kernel
++inline FarStat far_stat;
++#endif
++
++//! true if r2 is beyond every changeover radius r_out (with margin)
++inline bool far(const Float r2, const Float rout_max) {
++#ifdef HNB_QB_SKIPSTAT
++    far_stat.calls++;
++    far_stat.hit += r2 > rout_max * rout_max * (1.0 + far_margin);
++#endif
++    return r2 > rout_max * rout_max * (1.0 + far_margin);
++}
++
++//! largest r_out of the members of a group (particles with .changeover)
++template <class Tgroup>
++inline Float groupRoutMax(const Tgroup& _g) {
++    auto* p = _g.particles.getDataAddress();
++    Float r = 0.0;
++    for (int i = 0; i < _g.particles.getSize(); i++) r = std::max(r, p[i].changeover.getRout());
++    return r;
++}
++
++// potential of the far path, written exactly as in hermite_interaction.hpp (same operations, same order)
++//! single i - single j (also single i - resolved member j)
++template <class Tpi, class Tpj>
++inline void potFarSS(H4::ForceH4& _fi, const Float _G, const Tpi& _pi, const Tpj& _pj, const Float r, const Float rinv) {
++    const Float kp = ChangeOver::calcPotWTwo(_pi.changeover, _pj.changeover, r);
++    const Float gmor = _G*_pj.mass*rinv;
++    _fi.pot += - gmor*kp;
++}
++//! single i - group cm j (sum over members of j)
++template <class Tpi, class Tgroup>
++inline void potFarSCM(H4::ForceH4& _fi, const Float _G, const Tpi& _pi, const Tgroup& _gj, const Float r, const Float rinv) {
++    Float mkp = 0.0;
++    auto* ptcl_mem = _gj.particles.getDataAddress();
++    for (int i=0; i<_gj.particles.getSize(); i++) {
++        mkp   += ptcl_mem[i].mass * ChangeOver::calcPotWTwo(_pi.changeover, ptcl_mem[i].changeover, r);
++    }
++    _fi.pot += - _G*mkp*rinv;
++}
++//! group cm i - single j (also group cm i - resolved member j)
++template <class Tgroup, class Tpcmi, class Tpj>
++inline void potFarCMS(H4::ForceH4& _fi, const Float _G, const Tgroup& _gi, const Tpcmi& _pi, const Tpj& _pj, const Float r, const Float rinv) {
++    Float kp = 0.0;
++    auto* ptcl_mem = _gi.particles.getDataAddress();
++    for (int i=0; i<_gi.particles.getSize(); i++) {
++        kp   += ptcl_mem[i].mass * ChangeOver::calcPotWTwo(_pi.changeover, ptcl_mem[i].changeover, r);
++    }
++    kp   /= _pi.mass;
++    const Float gmor = _G*_pj.mass*rinv;
++    _fi.pot += - gmor*kp;
++}
++//! group cm i - group cm j
++template <class Tgroup, class Tpcmi>
++inline void potFarCMCM(H4::ForceH4& _fi, const Float _G, const Tgroup& _gi, const Tpcmi& _pi, const Tgroup& _gj, const Float r, const Float rinv) {
++    Float mkp = 0.0;
++    auto* ptcl_mem_i = _gi.particles.getDataAddress();
++    auto* ptcl_mem_j = _gj.particles.getDataAddress();
++    for (int i=0; i<_gi.particles.getSize(); i++) {
++        Float mkpj = 0.0;
++        for (int j=0; j<_gj.particles.getSize(); j++) {
++            mkpj   += ptcl_mem_j[j].mass * ChangeOver::calcPotWTwo(ptcl_mem_i[i].changeover, ptcl_mem_j[j].changeover, r);
++        }
++        mkp   += ptcl_mem_i[i].mass * mkpj;
++    }
++    mkp   /= _pi.mass;
++    _fi.pot += - _G*mkp*rinv;
++}
++
++#ifdef HERMITE_NB_COUNT
++// pair types
++enum { SS = 0, S_RES, S_CM, CM_S, CM_RES, CM_CM, R2ONLY, NTYPE };
++static const char* const type_name[NTYPE] = {"single-single", "single-resolved member", "single-group cm",
++                                             "group cm-single", "group cm-resolved member", "group cm-group cm",
++                                             "r2 only (resolved i, neighbour search)"};
++constexpr int NHIST = 34;  // number of j within r_out per i evaluation: 0..32, >=33
++struct Count {
++    uint64_t n[NTYPE][4];   // [type][r<r_in, r_in..r_out, r_out..r_search, >r_search]
++    uint64_t hist[NHIST];   // j within r_out per i evaluation (force types only)
++    uint64_t nj_tot, ni_tot;
++    int cur;                // j within r_out for the current i
++    bool open;
++    const void* r2key;
++};
++inline thread_local Count g_count;
++
++inline void flush(Count& c) {
++    if (c.open) { c.hist[std::min(c.cur, NHIST - 1)]++; c.ni_tot++; }
++    c.cur = 0;
++    c.open = true;
++}
++
++//! one pair. _new_i: first pair of a new i evaluation (force accumulator still cleared)
++inline void count(const int _type, const bool _new_i, const Float _r2, const Float _rin, const Float _rout, const Float _rsearch) {
++    Count& c = g_count;
++    int b = 3;
++    if (_r2 < _rin * _rin) b = 0;
++    else if (_r2 < _rout * _rout) b = 1;
++    else if (_r2 < _rsearch * _rsearch) b = 2;
++    c.n[_type][b]++;
++    if (_type == R2ONLY) return;
++    if (_new_i) flush(c);
++    c.nj_tot++;
++    if (b <= 1) c.cur++;
++}
++
++//! changeover with the largest r_out among a set: keep r_in of that one
++struct RMax {
++    Float rin = 0, rout = 0, rs = 0;
++    void add(const ChangeOver& _co) { if (_co.getRout() > rout) { rout = _co.getRout(); rin = _co.getRin(); } }
++    template <class Tp> RMax& P(const Tp& _p) { add(_p.changeover); rs = std::max(rs, Float(_p.r_search)); return *this; }
++    template <class Tgroup> RMax& G(const Tgroup& _g) {
++        auto* p = _g.particles.getDataAddress();
++        for (int i = 0; i < _g.particles.getSize(); i++) P(p[i]);
++        return *this;
++    }
++};
++
++inline bool isNewP(const H4::ForceH4* _f) { return _f && _f->pot == 0.0 && _f->acc0[0] == 0.0 && _f->acc0[1] == 0.0; }
++
++inline void count_print(FILE* fp, const char* tag) {
++    Count& c = g_count;
++    flush(c);
++    c.open = false;
++    for (int t = 0; t < NTYPE; t++)
++        std::fprintf(fp, "HNB_COUNT %s type %d %llu %llu %llu %llu %s\n", tag, t, (unsigned long long)c.n[t][0],
++                     (unsigned long long)c.n[t][1], (unsigned long long)c.n[t][2], (unsigned long long)c.n[t][3], type_name[t]);
++    std::fprintf(fp, "HNB_HIST %s ni %llu nj %llu", tag, (unsigned long long)c.ni_tot, (unsigned long long)c.nj_tot);
++    for (int k = 0; k < NHIST; k++) std::fprintf(fp, " %llu", (unsigned long long)c.hist[k]);
++    std::fprintf(fp, "\n");
++}
++#endif
++}  // namespace hnb
++
++// HNB_COUNT(type, i force or nullptr, r^2, hnb::RMax().P(particle).G(group)...)
++#ifdef HERMITE_NB_COUNT
++#define HNB_COUNT(type, fi, r2, rm) do { const hnb::RMax hnb_rm_ = rm; \
++        hnb::count(hnb::type, hnb::isNewP(fi), r2, hnb_rm_.rin, hnb_rm_.rout, hnb_rm_.rs); } while (0)
++#else
++#define HNB_COUNT(type, fi, r2, rm) do {} while (0)
++#endif
+diff --git a/src/hermite_nb_q.hpp b/src/hermite_nb_q.hpp
+new file mode 100644
+index 00000000..a1fc7394
+--- /dev/null
++++ b/src/hermite_nb_q.hpp
+@@ -0,0 +1,196 @@
++#pragma once
++// Hermite neighbour force diagnosis (2026-12-05, test/stig/hermite_nb): j data as blocks of 4 (array of
++// structures of arrays) for the SDAR copy .build/hnbd/sdar_Q (-DHERMITE_NB_Q, with -DHERMITE_NB_SOA).
++// One base pointer for all j fields instead of 16 separate arrays (the C loop spills the array pointers to the
++// stack). Same pair arithmetic as option C (pairSoA) and option B (listAVX2): results bitwise as C / B.
++// -DHNB_Q_STATIC_SKIP (measurement only, not safe in general): copy the per-particle constant fields (id, mass,
++// changeover) only when the particle at a list position changed.
++// Combined version (2026-12-05, SDAR copy .build/hnbd/sdar_X, -DHERMITE_NB_Q alone): the SDAR copy always calls
++// listQ; -DHERMITE_NB_SCALAR4 then uses the scalar original pair arithmetic with the kernel's summation order
++// (listScalar4Q, accuracy reference). -DHNB_QB_SKIPSTAT (measurement only): count kernel blocks and how many skip
++// the polynomial / jerk part (option A inside the kernel), printed at exit.
++#include "hermite_nb_soa.hpp"
++
++namespace hnb {
++
++#ifdef HNB_QB_SKIPSTAT
++struct QSkipStat {
++    unsigned long long blk = 0, blk_poly = 0, lanes = 0, lanes_inner = 0;
++    ~QSkipStat() {
++        std::fprintf(stderr, "HNB_QSKIP blocks %llu blocks_poly %llu valid_lanes %llu inner_lanes %llu far_calls %llu far_true %llu\n",
++                     blk, blk_poly, lanes, lanes_inner, far_stat.calls, far_stat.hit);
++    }
++};
++inline QSkipStat qskip_stat;
++#endif
++
++struct alignas(32) QBlk {
++    double x[4], y[4], z[4], vx[4], vy[4], vz[4], m[4];
++    double rin[4], rout[4], norm[4], coff[4], potoff[4];
++    double crit[4], pm[4];   // neighbour criterion r_neighbor_crit_sq, particle mass (as particles[j].mass)
++    long long id[4];
++    int j[4];                // particle index
++    char flag[4];            // initial_step_flag of the neighbour
++};
++
++template <class Tp>
++inline void qSet(QBlk& b, const int l, const Tp& p, const double crit, const bool flag, const double pm, const int j) {
++    b.x[l] = p.pos[0]; b.y[l] = p.pos[1]; b.z[l] = p.pos[2];
++    b.vx[l] = p.vel[0]; b.vy[l] = p.vel[1]; b.vz[l] = p.vel[2];
++    b.m[l] = p.mass;
++    b.crit[l] = crit; b.flag[l] = flag;
++#ifdef HNB_Q_STATIC_SKIP
++    if (b.j[l] == j && b.id[l] == p.id) return;
++#endif
++    b.pm[l] = pm;
++    b.id[l] = p.id; b.j[l] = j;
++    const ChangeOver& c = p.changeover;
++    b.rin[l] = c.getRin(); b.rout[l] = c.getRout(); b.norm[l] = c.getNorm(); b.coff[l] = c.getCoff(); b.potoff[l] = c.getPotOff();
++}
++
++template <class Tpi>
++inline void listAVX2Q(H4::ForceH4& _fi, const Tpi& _pi, const long long _pid, const QBlk* q, const int n,
++                      Float* r2out, const Float eps_sq, const Float G) {
++    const ChangeOver& c = _pi.changeover;
++    const v4d pix = {_pi.pos[0], _pi.pos[0], _pi.pos[0], _pi.pos[0]}, piy = pix - pix + _pi.pos[1], piz = pix - pix + _pi.pos[2];
++    const v4d zero = {0, 0, 0, 0}, onev = zero + 1.0;
++    const v4d pivx = zero + _pi.vel[0], pivy = zero + _pi.vel[1], pivz = zero + _pi.vel[2];
++    const v4d cirin = zero + c.getRin(), cirout = zero + c.getRout(), cinorm = zero + c.getNorm();
++    const v4d cicoff = zero + c.getCoff(), cipotoff = zero + c.getPotOff();
++    const v4l lzero = {0, 0, 0, 0};
++    const v4l vpid = lzero + _pid;
++    v4d ax = zero, ay = zero, az = zero, jx = zero, jy = zero, jz = zero, pot = zero;
++    for (int k = 0; k < n; k += 4) {
++        const int nl = std::min(4, n - k);
++        v4d xj, yj, zj, vxj, vyj, vzj, mj, rinj, routj, normj, coffj, potoffj; v4l idj, live;
++        const QBlk& bk = q[k>>2];   // aligned block: same 4 lanes as the SoA loads of listAVX2
++        xj = *(const v4d*)bk.x; yj = *(const v4d*)bk.y; zj = *(const v4d*)bk.z;
++        vxj = *(const v4d*)bk.vx; vyj = *(const v4d*)bk.vy; vzj = *(const v4d*)bk.vz;
++        mj = *(const v4d*)bk.m; rinj = *(const v4d*)bk.rin; routj = *(const v4d*)bk.rout;
++        normj = *(const v4d*)bk.norm; coffj = *(const v4d*)bk.coff; potoffj = *(const v4d*)bk.potoff;
++        idj = *(const v4l*)bk.id;
++        if (nl == 4) live = lzero - 1;
++        else for (int l = 0; l < 4; l++) live[l] = l < nl ? -1 : 0;   // tail lanes: old finite data, masked
++        const v4l valid = live & ~((idj == vpid) | (mj == 0.0));
++        const v4d dr[3] = {xj - pix,
++                           yj - piy,
++                           zj - piz};
++        v4d dr2 = dr[0]*dr[0] + dr[1]*dr[1] + dr[2]*dr[2];
++        if (nl == 4) *(v4du*)&r2out[k] = dr2;
++        else for (int l = 0; l < nl; l++) r2out[k + l] = dr2[l];
++        v4d dr2_eps = dr2 + eps_sq;
++        dr2_eps = valid ? dr2_eps : onev;
++        const v4d dv[3] = {vxj - pivx,
++                           vyj - pivy,
++                           vzj - pivz};
++        const v4d drdv = dr[0]*dv[0] + dr[1]*dv[1] + dr[2]*dv[2];
++        const v4d r = (v4d)_mm256_sqrt_pd((__m256d)dr2_eps);
++        const v4d rinv = 1.0/r;
++        // changeover selection as calc*WTwo: i if r_out_i > r_out_j, else j
++        const v4l seli = cirout > routj;
++        const v4d rin = seli ? cirin : rinj, norm = seli ? cinorm : normj;
++        const v4d coff = seli ? cicoff : coffj, potoff = seli ? cipotoff : potoffj;
++        // potential factor (calcPotW)
++        const v4d x = (r - rin)*norm;
++        const v4l inner = (x < 1.0) & valid;
++        v4d kp = potoff*r;
++        const v4d gmor = G*mj*rinv;
++#ifdef HNB_QB_SKIPSTAT
++        qskip_stat.blk++;
++        qskip_stat.blk_poly += _mm256_movemask_pd((__m256d)inner) != 0;
++        qskip_stat.lanes += __builtin_popcount(_mm256_movemask_pd((__m256d)valid));
++        qskip_stat.lanes_inner += __builtin_popcount(_mm256_movemask_pd((__m256d)inner));
++#endif
++        if (_mm256_movemask_pd((__m256d)inner)) {
++            const v4d drdot = drdv*rinv;
++            {
++                v4d x2 = x*x;
++                v4d x3 = x2*x;
++                v4d x5 = x2*x3;
++                v4d kin = 1.0 - coff*x5*(5.0*x3 - 20.0*x2 + 28.0*x - 14.0);
++                kin = (x > 0.0) ? kin : onev;
++                kp = (x >= 1.0) ? kp : kin;
++            }
++            // calcAcc0W
++            v4d k;
++            {
++                v4d xc = (x < 1.0) ? x : onev;
++                xc = (xc > 0.0) ? xc : zero;
++                v4d x_1 = xc - 1;
++                v4d x_2 = x_1*x_1;
++                v4d x_4 = x_2*x_2;
++                v4d x2 = xc*xc;
++                v4d x3 = x2*xc;
++                v4d x4 = x2*x2;
++                k = x_4*(1.0 + 4.0*xc + 10.0*x2 + 20.0*x3 + 35.0*coff*x4);
++            }
++            // calcAcc1W
++            v4d kdot;
++            {
++                v4d xdot = norm*drdot;
++                v4d x3 = x*x*x;
++                v4d x_1 = x - 1;
++                v4d x_3 = x_1*x_1*x_1;
++                kdot = coff*280.0*x3*(rin*norm + x)*x_3*xdot;
++                kdot = ((x > 0.0) & (x < 1.0)) ? kdot : zero;
++            }
++            const v4d rinv2 = rinv*rinv;
++            const v4d gmor3 = gmor*rinv2;
++            const v4d gmor3k = gmor3*k;
++            const v4d gmor3kd = gmor3*kdot;
++            const v4d acc0[3] = {gmor3k*dr[0], gmor3k*dr[1], gmor3k*dr[2]};
++            const v4d acc1[3] = {gmor3k*dv[0] - 3.0*drdv*rinv2*acc0[0] + gmor3kd*dr[0],
++                                 gmor3k*dv[1] - 3.0*drdv*rinv2*acc0[1] + gmor3kd*dr[1],
++                                 gmor3k*dv[2] - 3.0*drdv*rinv2*acc0[2] + gmor3kd*dr[2]};
++            ax += valid ? acc0[0] : zero; ay += valid ? acc0[1] : zero; az += valid ? acc0[2] : zero;
++            jx += valid ? acc1[0] : zero; jy += valid ? acc1[1] : zero; jz += valid ? acc1[2] : zero;
++        }
++        const v4d dpot = - gmor*kp;
++        pot += valid ? dpot : zero;
++    }
++    const v4d* acc[3] = {&ax, &ay, &az};
++    const v4d* jrk[3] = {&jx, &jy, &jz};
++    for (int d = 0; d < 3; d++) {
++        _fi.acc0[d] += ((*acc[d])[0] + (*acc[d])[1]) + ((*acc[d])[2] + (*acc[d])[3]);
++        _fi.acc1[d] += ((*jrk[d])[0] + (*jrk[d])[1]) + ((*jrk[d])[2] + (*jrk[d])[3]);
++    }
++    _fi.pot += (pot[0] + pot[1]) + (pot[2] + pot[3]);
++}
++
++
++//! accuracy reference for listAVX2Q: original scalar pair arithmetic (pairSoA, with option A if
++//! HERMITE_NB_FAR_SKIP), lane sums by list position k&3, combined as (l0 + l1) + (l2 + l3) like the kernel
++template <class Tpi>
++inline void listScalar4Q(H4::ForceH4& _fi, const Tpi& _pi, const long long _pid, const QBlk* q, const int n,
++                         Float* r2out, const Float eps_sq, const Float G) {
++    H4::ForceH4 lane[4];
++    for (int l = 0; l < 4; l++) lane[l].clear();
++    for (int k = 0; k < n; k++) {
++        const QBlk& b = q[k>>2];
++        const int l = k&3;
++        if (_pid == b.id[l] || b.m[l] == 0) continue;
++        H4::ForceH4 t; t.clear();
++        r2out[k] = pairSoA(t, _pi, b, l, eps_sq, G);
++        H4::ForceH4& a = lane[l];
++        for (int d = 0; d < 3; d++) { a.acc0[d] += t.acc0[d]; a.acc1[d] += t.acc1[d]; }
++        a.pot += t.pot;
++    }
++    for (int d = 0; d < 3; d++) {
++        _fi.acc0[d] += (lane[0].acc0[d] + lane[1].acc0[d]) + (lane[2].acc0[d] + lane[3].acc0[d]);
++        _fi.acc1[d] += (lane[0].acc1[d] + lane[1].acc1[d]) + (lane[2].acc1[d] + lane[3].acc1[d]);
++    }
++    _fi.pot += (lane[0].pot + lane[1].pot) + (lane[2].pot + lane[3].pot);
++}
++
++template <class Tpi>
++inline void listQ(H4::ForceH4& _fi, const Tpi& _pi, const long long _pid, const QBlk* q, const int n,
++                  Float* r2out, const Float eps_sq, const Float G) {
++    HBP_PAIRN(&_fi, n);
++#ifdef HERMITE_NB_SCALAR4
++    listScalar4Q(_fi, _pi, _pid, q, n, r2out, eps_sq, G);
++#else
++    listAVX2Q(_fi, _pi, _pid, q, n, r2out, eps_sq, G);
++#endif
++}
++
++}  // namespace hnb
+diff --git a/src/hermite_nb_soa.hpp b/src/hermite_nb_soa.hpp
+new file mode 100644
+index 00000000..247ad541
+--- /dev/null
++++ b/src/hermite_nb_soa.hpp
+@@ -0,0 +1,333 @@
++#pragma once
++// Hermite neighbour force tests (2026-12-04, test/stig/hermite_nb): structure-of-arrays j data and pair kernels
++// for the patched SDAR copies (options C and B; the SDAR repository itself is not changed).
++//
++// -D HERMITE_NB_SOA   (option C) SDAR copy fills hnb::SoA in list order (index_dt_sorted_single_) in predictAll
++//                     and calls calcAccJerkPairSingleSingleSoA per j: same arithmetic as
++//                     calcAccJerkPairSingleSingle, so results are bitwise identical.
++// -D HERMITE_NB_AVX2  (option B) SDAR copy hands the whole single j list to calcAccJerkSingleListSoA:
++//                     AVX2, 4 j per iteration, masks instead of branches; the polynomial part is skipped when
++//                     all 4 j are beyond r_out (option A logic). Partial sums per lane, combined as
++//                     (l0 + l1) + (l2 + l3): summation order differs from the original.
++//   -D HERMITE_NB_SCALAR4  same entry point, scalar pair arithmetic of the original, only the summation
++//                     order of the AVX2 kernel (accuracy reference for B).
++//   -D HERMITE_NB_EXPORT   append every 256th j list (i particle + SoA + list) to $HNB_EXPORT_FILE
++//                     (input of the microbenchmark hnb_micro.cxx).
++#include <cmath>
++#include <cstdio>
++#include <cstdint>
++#include <cstdlib>
++#include <vector>
++#include <algorithm>
++#include <immintrin.h>
++#include "Common/Float.h"
++#include "changeover.hpp"
++#include "Hermite/hermite_particle.h"
++#include "hard_breakdown_profile.hpp"
++#include "hermite_nb.hpp"
++
++namespace hnb {
++
++//! raw pointers of SoA, taken once per i particle (local copy: no reloads of the vector pointers after
++//! stores to the force or the neighbour list)
++struct SoAView {
++    const double *x, *y, *z, *vx, *vy, *vz, *m, *rin, *rout, *norm, *coff, *potoff;
++    const long long* id;
++};
++
++//! j particle data in list order (position k = k-th entry of the single list)
++struct SoA {
++    std::vector<double> x, y, z, vx, vy, vz, m;   // predicted position, velocity, mass
++    std::vector<double> rin, rout, norm, coff, potoff;  // changeover
++    std::vector<long long> id;
++    void resize(const int n) {
++        if ((int)x.size() >= n) return;
++        for (auto* v : {&x, &y, &z, &vx, &vy, &vz, &m, &rin, &rout, &norm, &coff, &potoff}) v->resize(n);
++        id.resize(n);
++    }
++    SoAView view() const {
++        return SoAView{x.data(), y.data(), z.data(), vx.data(), vy.data(), vz.data(), m.data(), rin.data(), rout.data(),
++                       norm.data(), coff.data(), potoff.data(), id.data()};
++    }
++    template <class Tp>
++    void set(const int k, const Tp& p) {
++        x[k] = p.pos[0]; y[k] = p.pos[1]; z[k] = p.pos[2];
++        vx[k] = p.vel[0]; vy[k] = p.vel[1]; vz[k] = p.vel[2];
++        m[k] = p.mass; id[k] = p.id;
++        const ChangeOver& c = p.changeover;
++        rin[k] = c.getRin(); rout[k] = c.getRout(); norm[k] = c.getNorm(); coff[k] = c.getCoff(); potoff[k] = c.getPotOff();
++    }
++};
++
++// changeover functions written exactly as in changeover.hpp (no INTEGRATED_CUTOFF_FUNCTION)
++inline Float potW(const Float rin, const Float norm, const Float coff, const Float potoff, const Float _dr) {
++    Float x = (_dr - rin)*norm;
++    Float k = 1.0;
++    if(x >= 1.0 ) k = potoff*_dr;
++    else if(x > 0.0) {
++        Float x2 = x*x;
++        Float x3 = x2*x;
++        Float x5 = x2*x3;
++        k -= coff*x5*(5.0*x3 - 20.0*x2 + 28.0*x - 14.0);
++    }
++    return k;
++}
++inline Float acc0W(const Float rin, const Float norm, const Float coff, const Float _dr) {
++    Float x = (_dr - rin)*norm;
++    x = (x < 1.0) ? x : 1.0;
++    x = (x > 0.0) ? x : 0.0;
++    Float x_1 = x - 1;
++    Float x_2 = x_1*x_1;
++    Float x_4 = x_2*x_2;
++    Float x2 = x*x;
++    Float x3 = x2*x;
++    Float x4 = x2*x2;
++    Float k = x_4*(1.0 + 4.0*x + 10.0*x2 + 20.0*x3 + 35.0*coff*x4);
++    return k;
++}
++inline Float acc1W(const Float rin, const Float norm, const Float coff, const Float _dr, const Float _drdot) {
++    Float x = (_dr - rin)*norm;
++    Float xdot = norm*_drdot;
++    Float kdot = 0.0;
++    if(x > 0.0 && x < 1.0) {
++        Float x3 = x*x*x;
++        Float x_1 = x - 1;
++        Float x_3 = x_1*x_1*x_1;
++        kdot = coff*280.0*x3*(rin*norm + x)*x_3*xdot;
++    }
++    return kdot;
++}
++
++//! option C: one single-single pair from the SoA, arithmetic of HermiteInteraction::calcAccJerkPairSingleSingle
++//! (Tv: SoAView with index j = list position, or hnb::QBlk with j = lane, hermite_nb_q.hpp)
++template <class Tpi, class Tv>
++inline Float pairSoA(H4::ForceH4& _fi, const Tpi& _pi, const Tv& s, const int j, const Float eps_sq, const Float G) {
++    HBP_PAIR(&_fi);
++    const Float dr[3] = {s.x[j]-_pi.pos[0],
++                         s.y[j]-_pi.pos[1],
++                         s.z[j]-_pi.pos[2]};
++    Float dr2 = dr[0]*dr[0] + dr[1]*dr[1] + dr[2]*dr[2];
++    Float dr2_eps = dr2 + eps_sq;
++    const Float dv[3] = {s.vx[j] - _pi.vel[0],
++                         s.vy[j] - _pi.vel[1],
++                         s.vz[j] - _pi.vel[2]};
++    const Float drdv = dr[0]*dv[0] + dr[1]*dv[1] + dr[2]*dv[2];
++    const Float r = sqrt(dr2_eps);
++    const Float rinv = 1.0/r;
++    const Float drdot = drdv*rinv;
++    const ChangeOver& ci = _pi.changeover;
++    const bool sel_i = ci.getRout() > s.rout[j];   // calc*WTwo: larger r_out, ties -> j
++    const Float rin = sel_i ? ci.getRin() : s.rin[j];
++    const Float norm = sel_i ? ci.getNorm() : s.norm[j];
++    const Float coff = sel_i ? ci.getCoff() : s.coff[j];
++    const Float potoff = sel_i ? ci.getPotOff() : s.potoff[j];
++#ifdef HERMITE_NB_FAR_SKIP
++    if (far(dr2_eps, std::max(ci.getRout(), s.rout[j]))) {
++        const Float kp = potW(rin, norm, coff, potoff, r);
++        const Float gmor = G*s.m[j]*rinv;
++        _fi.pot += - gmor*kp;
++        return dr2;
++    }
++#endif
++    const Float kp = potW(rin, norm, coff, potoff, r);
++    const Float k = acc0W(rin, norm, coff, r);
++    const Float kdot = acc1W(rin, norm, coff, r, drdot);
++
++    const Float rinv2 = rinv*rinv;
++
++    const Float gmor = G*s.m[j]*rinv;
++    const Float gmor3 = gmor*rinv2;
++    const Float gmor3k = gmor3*k;
++    const Float gmor3kd = gmor3*kdot;
++    const Float acc0[3] = {gmor3k*dr[0], gmor3k*dr[1], gmor3k*dr[2]};
++    const Float acc1[3] = {gmor3k*dv[0] - 3.0*drdv*rinv2*acc0[0] + gmor3kd*dr[0],
++                           gmor3k*dv[1] - 3.0*drdv*rinv2*acc0[1] + gmor3kd*dr[1],
++                           gmor3k*dv[2] - 3.0*drdv*rinv2*acc0[2] + gmor3kd*dr[2]};
++    _fi.acc0[0] += acc0[0];
++    _fi.acc0[1] += acc0[1];
++    _fi.acc0[2] += acc0[2];
++
++    _fi.acc1[0] += acc1[0];
++    _fi.acc1[1] += acc1[1];
++    _fi.acc1[2] += acc1[2];
++
++    _fi.pot += - gmor*kp;
++
++    return dr2;
++}
++
++#ifdef HERMITE_NB_EXPORT
++//! record: n, pid, i (pos, vel, rin, rout, norm, coff, potoff), then n entries of x..potoff, id (list order)
++template <class Tpi>
++inline void exportList(const Tpi& _pi, const long long _pid, const SoAView& s, const int n) {
++    static thread_local uint64_t calls = 0;
++    static thread_local FILE* fp = nullptr;
++    if ((calls++ & 255) != 0) return;
++    if (!fp) { const char* f = std::getenv("HNB_EXPORT_FILE"); if (!f) return; fp = std::fopen(f, "ab"); if (!fp) return; }
++    const ChangeOver& c = _pi.changeover;
++    const double hi[11] = {_pi.pos[0], _pi.pos[1], _pi.pos[2], _pi.vel[0], _pi.vel[1], _pi.vel[2],
++                           c.getRin(), c.getRout(), c.getNorm(), c.getCoff(), c.getPotOff()};
++    const int nn = n;
++    std::fwrite(&nn, sizeof(int), 1, fp);
++    std::fwrite(&_pid, sizeof(long long), 1, fp);
++    std::fwrite(hi, sizeof(double), 11, fp);
++    for (const double* v : {s.x, s.y, s.z, s.vx, s.vy, s.vz, s.m, s.rin, s.rout, s.norm, s.coff, s.potoff})
++        std::fwrite(v, sizeof(double), n, fp);
++    std::fwrite(s.id, sizeof(long long), n, fp);
++}
++#endif
++
++//! B reference: original scalar pair arithmetic, summation order of the AVX2 kernel (4 lane sums by list
++//! position, then (l0 + l1) + (l2 + l3) added to _fi)
++template <class Tpi>
++inline void listScalar4(H4::ForceH4& _fi, const Tpi& _pi, const long long _pid, const SoAView& s, const int n,
++                        Float* r2out, const Float eps_sq, const Float G) {
++    H4::ForceH4 lane[4];
++    for (int l = 0; l < 4; l++) lane[l].clear();
++    for (int k = 0; k < n; k++) {
++        if (_pid == s.id[k] || s.m[k] == 0) continue;
++        H4::ForceH4 t; t.clear();
++        r2out[k] = pairSoA(t, _pi, s, k, eps_sq, G);
++        H4::ForceH4& a = lane[k & 3];
++        for (int d = 0; d < 3; d++) { a.acc0[d] += t.acc0[d]; a.acc1[d] += t.acc1[d]; }
++        a.pot += t.pot;
++    }
++    for (int d = 0; d < 3; d++) {
++        _fi.acc0[d] += (lane[0].acc0[d] + lane[1].acc0[d]) + (lane[2].acc0[d] + lane[3].acc0[d]);
++        _fi.acc1[d] += (lane[0].acc1[d] + lane[1].acc1[d]) + (lane[2].acc1[d] + lane[3].acc1[d]);
++    }
++    _fi.pot += (lane[0].pot + lane[1].pot) + (lane[2].pot + lane[3].pot);
++}
++
++//! option B: AVX2 kernel over the whole single list (list order = SoA order). r2out[k] = r^2 (without eps)
++//! for every k (also skipped ones). Written with GCC vector extensions using the same expressions as pairSoA,
++//! so the compiler forms the same FMAs per pair as in the scalar code (checked with hnb_micro: equal to
++//! listScalar4). Branches become selects; skipped lanes (id == pid, mass == 0, tail) use r = 1 and add 0.
++typedef double v4d __attribute__((vector_size(32)));
++typedef long long v4l __attribute__((vector_size(32)));
++typedef double v4du __attribute__((vector_size(32), aligned(8)));
++typedef long long v4lu __attribute__((vector_size(32), aligned(8)));
++template <class Tpi>
++inline void listAVX2(H4::ForceH4& _fi, const Tpi& _pi, const long long _pid, const SoAView& s, const int n,
++                     Float* r2out, const Float eps_sq, const Float G) {
++    const ChangeOver& c = _pi.changeover;
++    const v4d pix = {_pi.pos[0], _pi.pos[0], _pi.pos[0], _pi.pos[0]}, piy = pix - pix + _pi.pos[1], piz = pix - pix + _pi.pos[2];
++    const v4d zero = {0, 0, 0, 0}, onev = zero + 1.0;
++    const v4d pivx = zero + _pi.vel[0], pivy = zero + _pi.vel[1], pivz = zero + _pi.vel[2];
++    const v4d cirin = zero + c.getRin(), cirout = zero + c.getRout(), cinorm = zero + c.getNorm();
++    const v4d cicoff = zero + c.getCoff(), cipotoff = zero + c.getPotOff();
++    const v4l lzero = {0, 0, 0, 0};
++    const v4l vpid = lzero + _pid;
++    v4d ax = zero, ay = zero, az = zero, jx = zero, jy = zero, jz = zero, pot = zero;
++    for (int k = 0; k < n; k += 4) {
++        const int nl = std::min(4, n - k);
++        v4d xj, yj, zj, vxj, vyj, vzj, mj, rinj, routj, normj, coffj, potoffj; v4l idj, live;
++        if (nl == 4) {
++            xj = *(const v4du*)&s.x[k]; yj = *(const v4du*)&s.y[k]; zj = *(const v4du*)&s.z[k];
++            vxj = *(const v4du*)&s.vx[k]; vyj = *(const v4du*)&s.vy[k]; vzj = *(const v4du*)&s.vz[k];
++            mj = *(const v4du*)&s.m[k]; rinj = *(const v4du*)&s.rin[k]; routj = *(const v4du*)&s.rout[k];
++            normj = *(const v4du*)&s.norm[k]; coffj = *(const v4du*)&s.coff[k]; potoffj = *(const v4du*)&s.potoff[k];
++            idj = *(const v4lu*)&s.id[k];
++            live = lzero - 1;
++        } else {  // tail: lanes >= nl repeat entry k (finite values) and are masked out
++            const double* src[12] = {s.x, s.y, s.z, s.vx, s.vy, s.vz, s.m, s.rin, s.rout, s.norm, s.coff, s.potoff};
++            v4d* dst[12] = {&xj, &yj, &zj, &vxj, &vyj, &vzj, &mj, &rinj, &routj, &normj, &coffj, &potoffj};
++            for (int a = 0; a < 12; a++) for (int l = 0; l < 4; l++) (*dst[a])[l] = src[a][k + (l < nl ? l : 0)];
++            for (int l = 0; l < 4; l++) { idj[l] = s.id[k + (l < nl ? l : 0)]; live[l] = l < nl ? -1 : 0; }
++        }
++        const v4l valid = live & ~((idj == vpid) | (mj == 0.0));
++        const v4d dr[3] = {xj - pix,
++                           yj - piy,
++                           zj - piz};
++        v4d dr2 = dr[0]*dr[0] + dr[1]*dr[1] + dr[2]*dr[2];
++        if (nl == 4) *(v4du*)&r2out[k] = dr2;
++        else for (int l = 0; l < nl; l++) r2out[k + l] = dr2[l];
++        v4d dr2_eps = dr2 + eps_sq;
++        dr2_eps = valid ? dr2_eps : onev;
++        const v4d dv[3] = {vxj - pivx,
++                           vyj - pivy,
++                           vzj - pivz};
++        const v4d drdv = dr[0]*dv[0] + dr[1]*dv[1] + dr[2]*dv[2];
++        const v4d r = (v4d)_mm256_sqrt_pd((__m256d)dr2_eps);
++        const v4d rinv = 1.0/r;
++        // changeover selection as calc*WTwo: i if r_out_i > r_out_j, else j
++        const v4l seli = cirout > routj;
++        const v4d rin = seli ? cirin : rinj, norm = seli ? cinorm : normj;
++        const v4d coff = seli ? cicoff : coffj, potoff = seli ? cipotoff : potoffj;
++        // potential factor (calcPotW)
++        const v4d x = (r - rin)*norm;
++        const v4l inner = (x < 1.0) & valid;
++        v4d kp = potoff*r;
++        const v4d gmor = G*mj*rinv;
++        if (_mm256_movemask_pd((__m256d)inner)) {
++            const v4d drdot = drdv*rinv;
++            {
++                v4d x2 = x*x;
++                v4d x3 = x2*x;
++                v4d x5 = x2*x3;
++                v4d kin = 1.0 - coff*x5*(5.0*x3 - 20.0*x2 + 28.0*x - 14.0);
++                kin = (x > 0.0) ? kin : onev;
++                kp = (x >= 1.0) ? kp : kin;
++            }
++            // calcAcc0W
++            v4d k;
++            {
++                v4d xc = (x < 1.0) ? x : onev;
++                xc = (xc > 0.0) ? xc : zero;
++                v4d x_1 = xc - 1;
++                v4d x_2 = x_1*x_1;
++                v4d x_4 = x_2*x_2;
++                v4d x2 = xc*xc;
++                v4d x3 = x2*xc;
++                v4d x4 = x2*x2;
++                k = x_4*(1.0 + 4.0*xc + 10.0*x2 + 20.0*x3 + 35.0*coff*x4);
++            }
++            // calcAcc1W
++            v4d kdot;
++            {
++                v4d xdot = norm*drdot;
++                v4d x3 = x*x*x;
++                v4d x_1 = x - 1;
++                v4d x_3 = x_1*x_1*x_1;
++                kdot = coff*280.0*x3*(rin*norm + x)*x_3*xdot;
++                kdot = ((x > 0.0) & (x < 1.0)) ? kdot : zero;
++            }
++            const v4d rinv2 = rinv*rinv;
++            const v4d gmor3 = gmor*rinv2;
++            const v4d gmor3k = gmor3*k;
++            const v4d gmor3kd = gmor3*kdot;
++            const v4d acc0[3] = {gmor3k*dr[0], gmor3k*dr[1], gmor3k*dr[2]};
++            const v4d acc1[3] = {gmor3k*dv[0] - 3.0*drdv*rinv2*acc0[0] + gmor3kd*dr[0],
++                                 gmor3k*dv[1] - 3.0*drdv*rinv2*acc0[1] + gmor3kd*dr[1],
++                                 gmor3k*dv[2] - 3.0*drdv*rinv2*acc0[2] + gmor3kd*dr[2]};
++            ax += valid ? acc0[0] : zero; ay += valid ? acc0[1] : zero; az += valid ? acc0[2] : zero;
++            jx += valid ? acc1[0] : zero; jy += valid ? acc1[1] : zero; jz += valid ? acc1[2] : zero;
++        }
++        const v4d dpot = - gmor*kp;
++        pot += valid ? dpot : zero;
++    }
++    const v4d* acc[3] = {&ax, &ay, &az};
++    const v4d* jrk[3] = {&jx, &jy, &jz};
++    for (int d = 0; d < 3; d++) {
++        _fi.acc0[d] += ((*acc[d])[0] + (*acc[d])[1]) + ((*acc[d])[2] + (*acc[d])[3]);
++        _fi.acc1[d] += ((*jrk[d])[0] + (*jrk[d])[1]) + ((*jrk[d])[2] + (*jrk[d])[3]);
++    }
++    _fi.pot += (pot[0] + pot[1]) + (pot[2] + pot[3]);
++}
++
++//! option B entry point (called by the SDAR copy)
++template <class Tpi>
++inline void listSoA(H4::ForceH4& _fi, const Tpi& _pi, const long long _pid, const SoAView& s, const int n,
++                    Float* r2out, const Float eps_sq, const Float G) {
++    HBP_PAIRN(&_fi, n);
++#ifdef HERMITE_NB_EXPORT
++    exportList(_pi, _pid, s, n);
++#endif
++#ifdef HERMITE_NB_SCALAR4
++    listScalar4(_fi, _pi, _pid, s, n, r2out, eps_sq, G);
++#else
++    listAVX2(_fi, _pi, _pid, s, n, r2out, eps_sq, G);
++#endif
++}
++
++}  // namespace hnb

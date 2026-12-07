@@ -1,0 +1,144 @@
+--- /dev/fd/63	2026-12-04 14:32:19.920636204 +0100
++++ symplectic_integrator.h	2026-12-04 13:58:23.508844315 +0100
+@@ -2107,10 +2107,65 @@
+             int rf_npc = 1, rf_pc_done = 0;  // pieces planned / accepted
+             bool rf_pc_try = false;          // the current trial is a planned piece
+             Float rf_R = 0.0;
++            // third round: accepted-step statistics and record, replay (variant 6), time-symmetric g (variants 7, 8)
++            const bool rf_stats = stig_rf::stats_on(), rf_rec = stig_rf::rec_on();
++            bool rf_have_prev = false;       // a trial was taken; it is accepted if the next loop starts with backup_flag
++            Float rf_prev_ds = 0.0, rf_prev_dt = 0.0, rf_prev_dH = 0.0, rf_prev_w = 0.0, rf_cur_w = 0.0;
++            size_t rf_rep_idx = 0;
++            rf_st.ds_reg = info.ds;
++#ifdef AR_TTL
++            rf_st.g0 = gt_drift_inv_;
++#endif
++            auto rf_omega = [&]() {   // max over pairs of max(|v|/|r|, sqrt(G m/r^3))
++                const Float G = manager->interaction.gravitational_constant;
++                Float wmax = 0.0;
++                for (int i=0; i<n_particle; i++) for (int j=i+1; j<n_particle; j++) {
++                    Float dx[3], dv[3];
++                    for (int k=0; k<3; k++) { dx[k] = particles[j].pos[k]-particles[i].pos[k]; dv[k] = particles[j].vel[k]-particles[i].vel[k]; }
++                    const Float r2 = dx[0]*dx[0]+dx[1]*dx[1]+dx[2]*dx[2], v2 = dv[0]*dv[0]+dv[1]*dv[1]+dv[2]*dv[2];
++                    wmax = std::max(wmax, std::max(std::sqrt(v2/r2), std::sqrt(G*(particles[i].mass+particles[j].mass)/(r2*std::sqrt(r2)))));
++                }
++                return wmax;
++            };
++            auto rf_accept = [&]() {
++                rf_st.n_acc++;
++                rf_st.dt_last = rf_prev_dt; rf_st.ds_last = rf_prev_ds;
++                rf_st.dt_max = std::max(rf_st.dt_max, double(rf_prev_dt));
++                rf_st.wdt_last = rf_prev_w*rf_prev_dt; rf_st.wdt_max = std::max(rf_st.wdt_max, rf_st.wdt_last);
++                rf_st.dH_last = rf_prev_dH; rf_st.dH_max = std::max(rf_st.dH_max, double(rf_prev_dH));
++                if (rf_rec) { stig_rf::rec().push_back(rf_prev_ds); stig_rf::rec().push_back(rf_prev_dt); }
++            };
++            // time-symmetric g for a planned physical interval _dt: g + (gk(x_pred) - gk(x))/2 (variants 7, 8)
++            auto rf_gsym = [&](const Float _dt) {
++#ifdef AR_TTL
++                const Float g = gt_drift_inv_;
++#else
++                const Float g = gt_kick_inv_;
++#endif
++                if (rf_v!=7 && rf_v!=8) return g;
++                const Float G = manager->interaction.gravitational_constant;
++                const Float dtp = _dt/info.getBinaryTreeRoot().slowdown.getSlowDownFactor();
++                Float gk0 = 0.0, gk1 = 0.0;
++                for (int i=0; i<n_particle; i++) for (int j=i+1; j<n_particle; j++) {
++                    Float d0[3], d1[3];
++                    for (int k=0; k<3; k++) {
++                        d0[k] = particles[j].pos[k]-particles[i].pos[k];
++                        const Float dv = particles[j].vel[k]-particles[i].vel[k];
++                        const Float da = force_[j].acc_in[k]+force_[j].acc_pert[k]-force_[i].acc_in[k]-force_[i].acc_pert[k];
++                        d1[k] = d0[k] + dv*dtp + 0.5*da*dtp*dtp;
++                    }
++                    const Float gm = G*particles[i].mass*particles[j].mass;
++                    gk0 += gm/std::sqrt(d0[0]*d0[0]+d0[1]*d0[1]+d0[2]*d0[2]);
++                    gk1 += gm/std::sqrt(d1[0]*d1[0]+d1[1]*d1[1]+d1[2]*d1[2]);
++                }
++                const Float gs = g + 0.5*(gk1 - gk0);
++                return (gs>0.5*g && gs<2.0*g) ? gs : g;   // guard against a poor prediction
++            };
+ 
+             // integration loop
+             while(true) {
+                 bool rf_fresh = backup_flag;   // true: this trial starts from a newly accepted state
++                if (rf_have_prev) { if (backup_flag) rf_accept(); rf_have_prev = false; }
+                 // backup data
+                 bool binary_update_flag=false;
+                 auto& bin_root = info.getBinaryTreeRoot();
+@@ -2399,14 +2454,20 @@
+ 
+                 // STIG: choice of ds in the aiming phase (variants 2, 3)
+                 rf_ts = time_;
+-                if (rf_v>=2) {
+-                    if (!rf_appr && ds[ds_switch]/gt_drift_inv_ >= _time_end - time_) {
++                if (rf_stats) rf_cur_w = rf_omega();
++                if (rf_v==6) {   // replay
++                    ASSERT(rf_rep_idx<stig_rf::replay().size());
++                    ds[0] = ds[1] = stig_rf::replay()[rf_rep_idx++];
++                }
++                else if (rf_v>=2) {
++                    if (!rf_appr && (rf_v==8 || ds[ds_switch]/gt_drift_inv_ >= _time_end - time_)) {
+                         rf_appr = true;
+                         rf_ds_cap = ds[ds_switch];
+                         rf_fresh = true;
+                         rf_R = _time_end - time_;
+                         rf_pc_done = 0;
+-                        if (rf_v==4) rf_npc = stig_rf::npieces();
++                        if (rf_v==4 || rf_v==7) rf_npc = stig_rf::npieces();
++                        else if (rf_v==8) rf_npc = std::max(stig_rf::npieces(), int(std::ceil(rf_R*gt_drift_inv_/rf_ds_cap)));
+                         else if (rf_v==5) {
+                             // kappa = R * max over pairs of max(|v|/|r|, sqrt(G m/r^3)); n = min integer with C kappa^7/n^6 < eps
+                             const Float G = manager->interaction.gravitational_constant;
+@@ -2433,9 +2494,17 @@
+                         if (rf_fresh) {
+                             rf_np = 0;
+                             rf_hi = std::numeric_limits<Float>::max();
++                            if (rf_v==8 && rf_pc_done < rf_npc) {   // equal-time pieces: more pieces if one would exceed the cap
++                                const int nrest = int(std::ceil((_time_end - time_)*gt_drift_inv_/rf_ds_cap));
++                                if (nrest > rf_npc - rf_pc_done) { rf_npc = rf_pc_done + nrest; rf_st.npieces = rf_npc; }
++                            }
+                             rf_pc_try = (rf_pc_done < rf_npc-1);
+-                            if (rf_pc_try) rf_aim = rf_R*gt_drift_inv_/Float(rf_npc);   // planned piece, cannot reach t_end
+-                            else rf_aim = (_time_end - time_)*gt_drift_inv_;   // dt = ds/gt_drift_inv
++                            if (rf_v==8) {
++                                const Float dtt = (_time_end - time_)/Float(rf_pc_try ? rf_npc - rf_pc_done : 1);
++                                rf_aim = dtt*rf_gsym(dtt);
++                            }
++                            else if (rf_pc_try) rf_aim = rf_R*rf_gsym(rf_R/Float(rf_npc))/Float(rf_npc);   // planned piece, cannot reach t_end
++                            else rf_aim = (_time_end - time_)*rf_gsym(_time_end - time_);   // dt = ds/gt_drift_inv
+                         }
+                         else if (ds[ds_switch]!=rf_last_try) rf_ds_cap = std::min(rf_ds_cap, ds[ds_switch]); // energy control reduced ds
+                         Float ds_try = std::min(rf_aim, rf_ds_cap);
+@@ -2481,6 +2550,14 @@
+ 
+                 // get integration error for extended Hamiltonian
+                 Float integration_error_rel_abs = abs(H-H_bk);
++
++                // third round: remember this trial (accepted if the next loop starts with backup_flag, or at the end)
++                rf_prev_ds = ds[ds_switch]; rf_prev_dt = dt; rf_prev_dH = integration_error_rel_abs; rf_prev_w = rf_cur_w; rf_have_prev = true;
++                if (rf_v==6) {   // replay: no step control, no end-time check
++                    if (rf_rep_idx>=stig_rf::replay().size()) { rf_st.final_++; break; }
++                    backup_flag = true;
++                    continue;
++                }
+                 // H should be zero initially
+                 Float integration_error_rel_cum_abs = abs(H);
+ 
+@@ -2769,7 +2846,7 @@
+                 previous_error_ratio = -1.0;
+ 
+                 // STIG: end-time check of the aiming variants (2, 3)
+-                if (rf_v>=2 && (rf_appr || time_ > _time_end + time_error)) {
++                if (rf_v>=2 && rf_v!=6 && (rf_appr || time_ > _time_end + time_error)) {
+                     if (time_ < _time_end - time_error) {   // short: accept, re-aim from the new state
+                         rf_st.short_acc++;
+                         step_count_tsyn++;
+@@ -2995,6 +3072,7 @@
+                 }
+             }
+ 
++            if (rf_have_prev) rf_accept();   // the final step
+             rf_st.time_miss = time_ - _time_end;
+             stig_rf::finish(rf_st);
+ 

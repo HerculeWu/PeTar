@@ -1,0 +1,602 @@
+
+## Checks against round 2
+
+- real old V0: round-3 binary equals round 2 in every column except the timing: True
+- real old V2: round-3 binary equals round 2 in every column except the timing: True
+- real old V2-2: round-3 binary equals round 2 in every column except the timing: True
+- real old V2-3: round-3 binary equals round 2 in every column except the timing: True
+- real old V2-a(1e-14): round-3 binary equals round 2 in every column except the timing: True
+- real old V2-a(1e-15): round-3 binary equals round 2 in every column except the timing: True
+- real new V0: round-3 binary equals round 2 in every column except the timing: True
+- real new V2: round-3 binary equals round 2 in every column except the timing: True
+- real new V2-2: round-3 binary equals round 2 in every column except the timing: True
+- real new V2-3: round-3 binary equals round 2 in every column except the timing: True
+- real new V2-a(1e-14): round-3 binary equals round 2 in every column except the timing: True
+- real new V2-a(1e-15): round-3 binary equals round 2 in every column except the timing: True
+- reversibility test e = 0.5 V0 (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.5 V2 (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.5 V2-2 (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.5 V2-a(1e-15) (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.91 V0 (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.91 V2 (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.91 V2-2 (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.91 V2-a(1e-15) (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.99 V0 (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.99 V2 (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.99 V2-2 (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- reversibility test e = 0.99 V2-a(1e-15) (1000 calls, 16 configurations): equals round 2 except the timing column: True
+- Kepler long run e = 0.5 V0: checkpoints 1e3..1e5 of the 1e6-call run equal round 2's lk32: True
+- Kepler long run e = 0.5 V2-2: checkpoints 1e3..1e5 of the 1e6-call run equal round 2's lk32: True
+- Kepler long run e = 0.5 V2-a(1e-15): checkpoints 1e3..1e5 of the 1e6-call run equal round 2's lk32: True
+- Kepler long run e = 0.91 V0: checkpoints 1e3..1e5 of the 1e6-call run equal round 2's lk32: True
+- Kepler long run e = 0.91 V2-2: checkpoints 1e3..1e5 of the 1e6-call run equal round 2's lk32: True
+- Kepler long run e = 0.91 V2-a(1e-15): checkpoints 1e3..1e5 of the 1e6-call run equal round 2's lk32: True
+- Kepler long run e = 0.99 V0: checkpoints 1e3..1e5 of the 1e6-call run equal round 2's lk32: True
+- Kepler long run e = 0.99 V2-2: checkpoints 1e3..1e5 of the 1e6-call run equal round 2's lk32: True
+- Kepler long run e = 0.99 V2-a(1e-15): checkpoints 1e3..1e5 of the 1e6-call run equal round 2's lk32: True
+
+## A. Reversibility
+
+### A1. Round-2 test reproduced (runLong, gt_drift_inv reset every 128 calls, 1000 calls, 16 configurations)
+
+| e | variant | trials/call | abs(dr)/abs(r) median / max |
+| --- | --- | --- | --- |
+| 0.5 | V0 | 12.13 | 1.3e-13 / 6.4e-13 |
+| 0.5 | V2 | 2.92 | 1.2e-13 / 4.2e-13 |
+| 0.5 | V2-2 | 3.81 | 9.9e-14 / 4.9e-13 |
+| 0.5 | V2-a(1e-15) | 2.92 | 1.2e-13 / 4.2e-13 |
+| 0.5 | V2s | 2.87 | 7e-14 / 4.1e-13 |
+| 0.5 | V2s-2 | 3.65 | 9.4e-14 / 4.5e-13 |
+| 0.5 | V2e | 2.87 | 7e-14 / 4.1e-13 |
+| 0.5 | V2e-2 | 3.65 | 9.4e-14 / 4.5e-13 |
+| 0.91 | V0 | 12.34 | 3.2e-13 / 5.1e-12 |
+| 0.91 | V2 | 2.97 | 1.1e-13 / 2.5e-11 |
+| 0.91 | V2-2 | 3.82 | 5.9e-14 / 1.3e-12 |
+| 0.91 | V2-a(1e-15) | 3.07 | 6.3e-14 / 1e-12 |
+| 0.91 | V2s | 2.99 | 3.7e-14 / 2e-12 |
+| 0.91 | V2s-2 | 3.72 | 6e-14 / 2.6e-12 |
+| 0.91 | V2e | 2.99 | 3.7e-14 / 2e-12 |
+| 0.91 | V2e-2 | 3.72 | 6e-14 / 2.6e-12 |
+| 0.99 | V0 | 12.33 | 5.9e-12 / 3.2e-10 |
+| 0.99 | V2 | 2.97 | 8.1e-11 / 3.5e-09 |
+| 0.99 | V2-2 | 3.83 | 9.7e-11 / 3.7e-09 |
+| 0.99 | V2-a(1e-15) | 3.07 | 1.2e-10 / 4e-09 |
+| 0.99 | V2s | 3.00 | 3.3e-11 / 3.2e-09 |
+| 0.99 | V2s-2 | 3.72 | 1.6e-10 / 3.8e-09 |
+| 0.99 | V2e | 3.00 | 7.6e-11 / 2.5e-09 |
+| 0.99 | V2e-2 | 3.72 | 8.1e-12 / 3.8e-10 |
+
+### A2. Free and mirrored backward run, 1024 calls, 64 configurations, gt_drift_inv carried across groups and the reversal
+
+abs(dr)/abs(r) after forward + backward, median [95 % CI of the median] / max. Mirrored = backward run replays the forward run's accepted ds in reverse order (variant 6). Forward error = distance from the analytic orbit after the forward half.
+
+| e | variant | trials/call fwd | free | mirrored | free / V0 free (median) | forward error vs analytic (median) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.5 | V0 | 12.14 | 1.4e-13 [1.1e-13, 1.9e-13] / 7.9e-13 | 1.9e-14 [1.4e-14, 2.5e-14] / 8.2e-14 | 1.00 [0.64, 1.53] | 9.7e-14 |
+| 0.5 | V2 | 2.91 | 9.4e-14 [7.7e-14, 1.3e-13] / 4.4e-13 | 1e-14 [9.1e-15, 1.4e-14] / 5.6e-14 | 0.68 [0.48, 1.03] | 6.5e-14 |
+| 0.5 | V2-2 | 3.80 | 1.6e-13 [9.8e-14, 2.4e-13] / 6.7e-13 | 1.1e-14 [7.9e-15, 1.4e-14] / 4.1e-14 | 1.11 [0.59, 1.94] | 7.1e-14 |
+| 0.5 | V2-a(1e-15) | 2.91 | 9.4e-14 [7.7e-14, 1.3e-13] / 4.4e-13 | 1e-14 [9.1e-15, 1.4e-14] / 5.6e-14 | 0.68 [0.48, 0.98] | 6.5e-14 |
+| 0.5 | V2s | 2.88 | 6.4e-14 [5.8e-14, 8.3e-14] / 4.4e-13 | 1e-14 [7.5e-15, 1.2e-14] / 5.5e-14 | 0.46 [0.33, 0.68] | 4.7e-14 |
+| 0.5 | V2s-2 | 3.64 | 1.1e-13 [8.1e-14, 1.5e-13] / 6.3e-13 | 1.4e-14 [1.1e-14, 1.9e-14] / 9.1e-14 | 0.78 [0.51, 1.14] | 5.9e-14 |
+| 0.5 | V2e | 2.88 | 6.4e-14 [5.3e-14, 8.2e-14] / 4.4e-13 | 1e-14 [7.5e-15, 1.2e-14] / 5.5e-14 | 0.46 [0.33, 0.67] | 4.7e-14 |
+| 0.5 | V2e-2 | 3.64 | 1.1e-13 [8.1e-14, 1.4e-13] / 6.3e-13 | 1.4e-14 [1.1e-14, 2e-14] / 9.1e-14 | 0.78 [0.50, 1.18] | 5.9e-14 |
+| 0.91 | V0 | 12.31 | 2.3e-13 [1.7e-13, 2.7e-13] / 7.4e-12 | 3.4e-14 [2.4e-14, 4.1e-14] / 8.6e-13 | 1.00 [0.70, 1.44] | 6.8e-13 |
+| 0.91 | V2 | 2.96 | 7.6e-14 [5.5e-14, 1.1e-13] / 2.4e-11 | 2.6e-14 [1.7e-14, 3.8e-14] / 2.3e-13 | 0.33 [0.23, 0.56] | 2.2e-12 |
+| 0.91 | V2-2 | 3.81 | 7e-14 [5.7e-14, 8.7e-14] / 2.1e-12 | 2.3e-14 [1.3e-14, 3.7e-14] / 3.3e-13 | 0.31 [0.23, 0.46] | 7.2e-14 |
+| 0.91 | V2-a(1e-15) | 3.04 | 8.5e-14 [6.7e-14, 1.5e-13] / 1.4e-12 | 3.2e-14 [2.6e-14, 4.8e-14] / 4e-13 | 0.37 [0.27, 0.68] | 3.7e-14 |
+| 0.91 | V2s | 2.98 | 6e-14 [4.5e-14, 1e-13] / 5.1e-13 | 2e-14 [1.1e-14, 2.5e-14] / 2.9e-13 | 0.26 [0.19, 0.47] | 2.4e-12 |
+| 0.91 | V2s-2 | 3.70 | 7.2e-14 [5e-14, 9.6e-14] / 1.9e-12 | 2.5e-14 [1.5e-14, 4.1e-14] / 2.3e-13 | 0.31 [0.22, 0.48] | 8.2e-14 |
+| 0.91 | V2e | 2.98 | 6e-14 [4.5e-14, 1e-13] / 5.1e-13 | 2e-14 [1.1e-14, 2.6e-14] / 2.9e-13 | 0.26 [0.18, 0.45] | 2.4e-12 |
+| 0.91 | V2e-2 | 3.70 | 7.2e-14 [5.2e-14, 9.6e-14] / 1.9e-12 | 2.5e-14 [1.5e-14, 4.1e-14] / 2.3e-13 | 0.31 [0.21, 0.47] | 8.2e-14 |
+| 0.99 | V0 | 12.30 | 1.6e-12 [7.3e-13, 4.5e-12] / 3.2e-10 | 5.8e-14 [3.5e-14, 9.4e-14] / 1.1e-12 | 1.00 [0.27, 4.07] | 5.1e-10 |
+| 0.99 | V2 | 2.96 | 5.3e-11 [1.6e-11, 8.7e-11] / 5.9e-09 | 4.3e-14 [1.7e-14, 8e-14] / 5.1e-13 | 32.80 [8.23, 80.09] | 4e-10 |
+| 0.99 | V2-2 | 3.81 | 5.6e-11 [2.5e-11, 1.2e-10] / 6.7e-09 | 7.6e-14 [5.3e-14, 1e-13] / 8.8e-13 | 34.75 [8.28, 126.29] | 3.2e-10 |
+| 0.99 | V2-a(1e-15) | 3.04 | 6.3e-11 [2.5e-11, 1.4e-10] / 6.9e-09 | 4.8e-14 [1.9e-14, 1.1e-13] / 1.3e-12 | 38.70 [9.86, 136.32] | 3.2e-10 |
+| 0.99 | V2s | 2.99 | 2e-11 [7.1e-12, 3.6e-11] / 3.2e-09 | 5.6e-14 [2.6e-14, 8.5e-14] / 6.2e-13 | 12.08 [3.27, 35.17] | 5.4e-10 |
+| 0.99 | V2s-2 | 3.70 | 7.8e-11 [3.7e-11, 1.3e-10] / 5.4e-09 | 3.3e-14 [1.4e-14, 7.4e-14] / 5e-13 | 48.54 [12.71, 126.63] | 3.2e-10 |
+| 0.99 | V2e | 2.99 | 2.7e-11 [1.2e-11, 6.5e-11] / 4.7e-09 | 5.2e-14 [2.6e-14, 1e-13] / 7.8e-13 | 16.62 [4.11, 55.81] | 2e-10 |
+| 0.99 | V2e-2 | 3.70 | 5.4e-12 [2.7e-12, 8.7e-12] / 7.6e-10 | 5e-14 [2.4e-14, 7.1e-14] / 8.1e-13 | 3.35 [0.82, 9.04] | 1.2e-10 |
+
+### A2. Free and mirrored backward run, 1024 calls, 64 configurations, gt_drift_inv reset every 128 calls (production)
+
+abs(dr)/abs(r) after forward + backward, median [95 % CI of the median] / max. Mirrored = backward run replays the forward run's accepted ds in reverse order (variant 6). Forward error = distance from the analytic orbit after the forward half.
+
+| e | variant | trials/call fwd | free | mirrored | free / V0 free (median) | forward error vs analytic (median) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.5 | V0 | 12.14 | 1.8e-13 [1.4e-13, 2.1e-13] / 1e-12 | 3.8e-14 [2.8e-14, 6.1e-14] / 2.5e-13 | 1.00 [0.77, 1.32] | 8.2e-14 |
+| 0.5 | V2 | 2.91 | 1.3e-13 [8.2e-14, 1.7e-13] / 6.3e-13 | 2.4e-14 [2e-14, 3.2e-14] / 1.6e-13 | 0.70 [0.45, 1.06] | 6.7e-14 |
+| 0.5 | V2-2 | 3.80 | 1.2e-13 [8.4e-14, 1.9e-13] / 6e-13 | 2.4e-14 [1.7e-14, 3.8e-14] / 1.6e-13 | 0.67 [0.46, 1.17] | 7.1e-14 |
+| 0.5 | V2-a(1e-15) | 2.91 | 1.3e-13 [8.3e-14, 1.7e-13] / 6.3e-13 | 2.4e-14 [2e-14, 3.3e-14] / 1.6e-13 | 0.70 [0.45, 1.03] | 6.7e-14 |
+| 0.5 | V2s | 2.88 | 8e-14 [5.6e-14, 9.9e-14] / 3.9e-13 | 2e-14 [1.5e-14, 2.7e-14] / 1.2e-13 | 0.45 [0.30, 0.63] | 4.8e-14 |
+| 0.5 | V2s-2 | 3.64 | 9.2e-14 [6.6e-14, 1.3e-13] / 5.3e-13 | 2.9e-14 [2.5e-14, 4.4e-14] / 1.7e-13 | 0.52 [0.35, 0.80] | 6.2e-14 |
+| 0.5 | V2e | 2.88 | 8e-14 [5.7e-14, 9.9e-14] / 3.9e-13 | 2e-14 [1.5e-14, 2.7e-14] / 1.2e-13 | 0.45 [0.29, 0.60] | 4.8e-14 |
+| 0.5 | V2e-2 | 3.64 | 9.2e-14 [6.6e-14, 1.3e-13] / 5.3e-13 | 2.9e-14 [2.5e-14, 4.4e-14] / 1.7e-13 | 0.52 [0.35, 0.79] | 6.2e-14 |
+| 0.91 | V0 | 12.31 | 2.2e-13 [1.7e-13, 2.9e-13] / 7.1e-12 | 5e-14 [3.6e-14, 7e-14] / 8.1e-13 | 1.00 [0.68, 1.48] | 6.9e-13 |
+| 0.91 | V2 | 2.96 | 9.5e-14 [5.6e-14, 1.4e-13] / 2.6e-11 | 3.4e-14 [2.5e-14, 4.8e-14] / 3.3e-13 | 0.42 [0.24, 0.68] | 2.2e-12 |
+| 0.91 | V2-2 | 3.81 | 8.5e-14 [6.5e-14, 1.2e-13] / 2.1e-12 | 3.7e-14 [3.1e-14, 5.1e-14] / 2.7e-13 | 0.38 [0.25, 0.57] | 7.4e-14 |
+| 0.91 | V2-a(1e-15) | 3.04 | 8e-14 [5.7e-14, 1.3e-13] / 1.6e-12 | 5.9e-14 [2.9e-14, 8.8e-14] / 6.8e-13 | 0.36 [0.21, 0.56] | 4.8e-14 |
+| 0.91 | V2s | 2.98 | 7.2e-14 [5.2e-14, 9.8e-14] / 1.6e-12 | 2.8e-14 [2.2e-14, 5.3e-14] / 5.1e-13 | 0.32 [0.21, 0.49] | 2.4e-12 |
+| 0.91 | V2s-2 | 3.70 | 6.7e-14 [4.9e-14, 8.8e-14] / 1.3e-12 | 3.4e-14 [2.3e-14, 5.2e-14] / 4e-13 | 0.30 [0.18, 0.45] | 8.9e-14 |
+| 0.91 | V2e | 2.98 | 7.2e-14 [5.2e-14, 9.8e-14] / 1.6e-12 | 2.8e-14 [2.1e-14, 5.3e-14] / 5.1e-13 | 0.32 [0.21, 0.49] | 2.4e-12 |
+| 0.91 | V2e-2 | 3.70 | 6.7e-14 [4.9e-14, 8.7e-14] / 1.3e-12 | 3.4e-14 [2.3e-14, 5.4e-14] / 4e-13 | 0.30 [0.18, 0.44] | 8.9e-14 |
+| 0.99 | V0 | 12.30 | 1.8e-12 [7.6e-13, 4.4e-12] / 3.2e-10 | 7.5e-14 [5.2e-14, 9.3e-14] / 1e-12 | 1.00 [0.28, 3.43] | 5.1e-10 |
+| 0.99 | V2 | 2.96 | 5.3e-11 [1.6e-11, 8.7e-11] / 5.9e-09 | 7.7e-14 [5.2e-14, 1.1e-13] / 1e-12 | 29.43 [7.88, 80.62] | 4e-10 |
+| 0.99 | V2-2 | 3.81 | 5.6e-11 [2.4e-11, 1.2e-10] / 6.7e-09 | 5.9e-14 [4e-14, 9.3e-14] / 8.4e-13 | 31.31 [8.69, 114.54] | 3.2e-10 |
+| 0.99 | V2-a(1e-15) | 3.04 | 6.3e-11 [2.6e-11, 1.4e-10] / 6.9e-09 | 1e-13 [5.9e-14, 1.6e-13] / 2e-12 | 34.98 [10.21, 116.46] | 3.2e-10 |
+| 0.99 | V2s | 2.99 | 2e-11 [7.2e-12, 3.7e-11] / 3.2e-09 | 5.2e-14 [3.5e-14, 8e-14] / 8.8e-13 | 10.99 [3.14, 31.18] | 5.4e-10 |
+| 0.99 | V2s-2 | 3.70 | 7.8e-11 [3.7e-11, 1.3e-10] / 5.4e-09 | 4.5e-14 [3.2e-14, 8.9e-14] / 7e-13 | 43.51 [12.29, 109.43] | 3.2e-10 |
+| 0.99 | V2e | 2.99 | 2.7e-11 [1.1e-11, 6.5e-11] / 4.7e-09 | 5.7e-14 [3.4e-14, 7.8e-14] / 6.4e-13 | 14.95 [4.64, 51.29] | 2e-10 |
+| 0.99 | V2e-2 | 3.70 | 5.3e-12 [3.2e-12, 8.5e-12] / 7.6e-10 | 6.2e-14 [3.8e-14, 8.7e-14] / 1e-12 | 2.98 [0.99, 9.43] | 1.2e-10 |
+
+### A3. Where the loss arises: one-call reversibility along the orbit (percall, 128 configurations x 1024 calls of 2^-16)
+
+For every call of a forward chain: the call forward, velocities reversed, one call back (free step choice, and mirrored ds). Orbit-invariant measure: mean-anomaly difference |dM| [rad] of the reversed state (corrected for the end-time misses). Truncation = |dM| of the forward call against the analytic orbit. Sum = sum of the per-call |dM| along one configuration (median over configurations).
+
+| e | variant | trials/call | calls with kappa > 0.1 | their share of sum abs(dM) free | abs(dM) free 50 / 99 % / max (all calls) | abs(dM) free, kappa > 0.1: 50 / 90 % / max | truncation abs(dM), kappa > 0.1: 50 / 90 % / max | free / truncation, kappa > 0.1, calls with truncation > 1e-12: median | sum abs(dM) free per configuration (median) | mirrored abs(dM) max |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.91 | V0 | 12.33 | 1.4 % | 0.69 | 6.3e-16 / 4.1e-15 / 1.9e-12 | 1.3e-15 / 8e-13 / 1.9e-12 | 2.4e-14 / 1.1e-12 / 2.2e-12 | 0.00 (188 calls) | 3.6e-12 | 1.1e-15 |
+| 0.91 | V2 | 2.95 | 1.4 % | 0.71 | 4.8e-16 / 2.8e-14 / 2.7e-13 | 9e-14 / 2.6e-13 / 2.7e-13 | 3.9e-13 / 2.1e-12 / 2.4e-12 | 0.15 (541 calls) | 2.8e-12 | 1e-15 |
+| 0.91 | V2-2 | 3.81 | 1.4 % | 0.01 | 5.3e-16 / 2.9e-15 / 7.2e-15 | 7.1e-16 / 1.4e-15 / 2.7e-15 | 6.8e-15 / 3.4e-14 / 3.7e-14 | nan (0 calls) | 7.2e-13 | 1.6e-15 |
+| 0.91 | V2-a(1e-15) | 3.04 | 1.4 % | 0.01 | 4.7e-16 / 2.6e-15 / 6.1e-15 | 4.9e-16 / 1.5e-15 / 3.6e-15 | 3.9e-16 / 1.2e-15 / 2.8e-15 | nan (0 calls) | 6.3e-13 | 1e-15 |
+| 0.91 | V2s | 2.98 | 1.4 % | 0.05 | 4.1e-16 / 2.2e-15 / 5.6e-15 | 8.9e-16 / 4.7e-15 / 5.6e-15 | 4.5e-13 / 2.1e-12 / 2.3e-12 | 0.00 (588 calls) | 5.2e-13 | 1.1e-15 |
+| 0.91 | V2e-2 | 3.70 | 1.4 % | 0.01 | 4.4e-16 / 2.4e-15 / 5.8e-15 | 2.9e-16 / 9e-16 / 2.6e-15 | 7e-15 / 3.4e-14 / 3.7e-14 | nan (0 calls) | 6.1e-13 | 1.1e-15 |
+| 0.99 | V0 | 12.32 | 1.0 % | 0.99 | 5.4e-16 / 4e-15 / 6.9e-10 | 9.1e-15 / 1.2e-11 / 6.9e-10 | 6.2e-14 / 1.5e-09 / 3e-09 | 0.00 (468 calls) | 3.2e-11 | 1.6e-15 |
+| 0.99 | V2 | 2.96 | 1.0 % | 1.00 | 4.4e-16 / 1.1e-14 / 1.6e-09 | 3.2e-13 / 5.8e-10 / 1.6e-09 | 8.3e-13 / 1.3e-09 / 3e-09 | 0.74 (635 calls) | 1.6e-09 | 1.4e-15 |
+| 0.99 | V2-2 | 3.81 | 1.0 % | 1.00 | 4.6e-16 / 3.1e-15 / 2.4e-09 | 4.9e-15 / 7.1e-10 / 2.4e-09 | 2e-14 / 8e-10 / 3e-09 | 0.98 (328 calls) | 1.8e-09 | 1.9e-15 |
+| 0.99 | V2-a(1e-15) | 3.04 | 1.0 % | 1.00 | 4.4e-16 / 2.4e-15 / 3e-09 | 6.7e-16 / 7.2e-10 / 3e-09 | 8.2e-16 / 5.8e-10 / 3e-09 | 1.00 (170 calls) | 1.8e-09 | 3.6e-15 |
+| 0.99 | V2s | 2.99 | 1.0 % | 1.00 | 3.5e-16 / 2.1e-15 / 1.2e-09 | 4.1e-15 / 1.6e-11 / 1.2e-09 | 1.2e-12 / 1.5e-09 / 3e-09 | 0.02 (689 calls) | 1.6e-10 | 1.7e-15 |
+| 0.99 | V2e-2 | 3.70 | 1.0 % | 1.00 | 4.1e-16 / 2.4e-15 / 1.3e-09 | 8e-16 / 8.1e-11 / 1.3e-09 | 2e-14 / 1.4e-10 / 1.8e-09 | 0.28 (324 calls) | 2.3e-10 | 1.5e-15 |
+
+Per-call reversibility by kappa (e = 0.99, all 128 x 1024 calls): median / 99 % of abs(dM) free
+
+| kappa | calls | V0 | V2 | V2-2 | V2-a(1e-15) | V2s | V2e-2 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0-0.01 | 119349 | 5.1e-16 / 3.3e-15 | 4.3e-16 / 2.3e-15 | 4.4e-16 / 2.7e-15 | 4.3e-16 / 2.3e-15 | 3.2e-16 / 1.8e-15 | 3.9e-16 / 2.2e-15 |
+| 0.01-0.03 | 7554 | 8.9e-16 / 3.9e-15 | 5.6e-16 / 2.5e-15 | 6.6e-16 / 3e-15 | 5.6e-16 / 2.4e-15 | 4.6e-16 / 2.1e-15 | 5.8e-16 / 2.5e-15 |
+| 0.03-0.1 | 2836 | 6.3e-16 / 2.8e-15 | 6.5e-16 / 1.2e-14 | 4.8e-16 / 2.2e-15 | 4.8e-16 / 2e-15 | 3.8e-16 / 1.7e-15 | 4.1e-16 / 1.8e-15 |
+| 0.1-0.3 | 855 | 6.4e-15 / 1.2e-11 | 9.2e-14 / 6.8e-12 | 1.2e-15 / 2.3e-13 | 5.3e-16 / 2.4e-15 | 9.3e-16 / 4.6e-13 | 4.2e-16 / 1e-14 |
+| 0.3-1 | 316 | 3.6e-12 / 6.9e-10 | 2.2e-11 / 1.4e-09 | 1.5e-12 / 2.2e-09 | 9.5e-16 / 3e-09 | 1.8e-12 / 1.2e-09 | 8.6e-14 / 1.3e-09 |
+| 1-3 | 105 | 7e-16 / 6.6e-10 | 7.2e-11 / 1.4e-09 | 1e-10 / 1.5e-09 | 1e-10 / 1.5e-09 | 5.7e-14 / 1.1e-09 | 3.5e-11 / 8.4e-10 |
+| 3-inf | 57 | 4.6e-15 / 6.9e-10 | 9.6e-10 / 1.5e-09 | 1.4e-09 / 2.3e-09 | 1.5e-09 / 3e-09 | 8.8e-14 / 1.2e-09 | 5.9e-10 / 1.3e-09 |
+
+### A3b. Real recorded calls, perturbers and c.m. frozen at the call start (every 4th call): one-call reversibility abs(dr)/abs(r)
+
+| set | variant | calls | free 50 / 99 % / max | mirrored 50 / 99 % / max | free, kappa > 0.1: 50 / 99 % | trials fwd / back |
+| --- | --- | --- | --- | --- | --- | --- |
+| old | V0 | 4187 | 6.6e-16 / 9.3e-12 / 8.8e-09 | 0 / 5.1e-15 / 5.3e-09 | 6.9e-14 / 4.4e-10 | 13.56 / 10.80 |
+| old | V2 | 4187 | 5e-16 / 2.1e-11 / 1.2e-07 | 0 / 7e-15 / 5.3e-09 | 6.8e-13 / 1.4e-09 | 3.08 / 3.37 |
+| old | V2-2 | 4187 | 5.2e-16 / 2.2e-13 / 1.2e-07 | 0 / 1.4e-15 / 5.3e-09 | 8.2e-15 / 7.5e-09 | 3.94 / 4.13 |
+| old | V2-a(1e-15) | 4187 | 4.7e-16 / 4.1e-14 / 1.2e-07 | 0 / 7e-16 / 5.3e-09 | 3.6e-15 / 8e-09 | 3.64 / 3.91 |
+| old | V2s | 4187 | 3.7e-16 / 2.4e-13 / 4e-08 | 0 / 7.2e-15 / 5.3e-09 | 6.8e-15 / 4.1e-10 | 2.76 / 2.68 |
+| old | V2s-2 | 4187 | 4.4e-16 / 2.4e-14 / 1.2e-07 | 0 / 1.4e-15 / 5.3e-09 | 2.1e-15 / 7.2e-09 | 3.65 / 3.62 |
+| old | V2e | 4187 | 3.7e-16 / 2.7e-13 / 4.2e-07 | 0 / 7.2e-15 / 6.6e-10 | 6.8e-15 / 9.9e-09 | 2.76 / 2.68 |
+| old | V2e-2 | 4187 | 4.4e-16 / 2.2e-14 / 4.2e-07 | 0 / 1.2e-15 / 6.6e-10 | 2.1e-15 / 6.1e-11 | 3.65 / 3.62 |
+| new | V0 | 3161 | 6.2e-16 / 8.8e-13 / 5.1e-11 | 0 / 2.4e-15 / 1.6e-13 | 2e-14 / 2.1e-11 | 13.31 / 11.08 |
+| new | V2 | 3161 | 4.6e-16 / 3e-12 / 3e-10 | 0 / 3.7e-15 / 1.2e-13 | 1.3e-13 / 8.9e-11 | 3.08 / 3.31 |
+| new | V2-2 | 3161 | 5.2e-16 / 4.2e-14 / 4.4e-10 | 0 / 9.7e-16 / 1.2e-14 | 4.9e-15 / 3.2e-12 | 3.93 / 4.10 |
+| new | V2-a(1e-15) | 3161 | 4.5e-16 / 2.1e-14 / 4.4e-10 | 0 / 7.8e-16 / 1.2e-14 | 3.6e-15 / 1.4e-12 | 3.54 / 3.78 |
+| new | V2s | 3161 | 3.7e-16 / 4.1e-14 / 1.2e-11 | 0 / 4.4e-15 / 1.3e-13 | 4.3e-15 / 6e-12 | 2.69 / 2.62 |
+| new | V2s-2 | 3161 | 4.6e-16 / 1e-14 / 4.3e-10 | 0 / 1e-15 / 1.2e-14 | 2.2e-15 / 1.4e-12 | 3.59 / 3.57 |
+| new | V2e | 3161 | 3.7e-16 / 6.1e-14 / 4.3e-10 | 0 / 4.4e-15 / 1.3e-13 | 4.5e-15 / 7.5e-12 | 2.69 / 2.63 |
+| new | V2e-2 | 3161 | 4.6e-16 / 9.5e-15 / 3.4e-13 | 0 / 9.9e-16 / 1.2e-14 | 2.3e-15 / 9.6e-14 | 3.59 / 3.57 |
+
+## B. Error model: error = floor + C x^p
+
+floor = median error of calls with kappa < 3e-3. 'binned' = least squares on log(median - floor) of quarter-decade bins (eighth-decade bins) whose median exceeds 5 x floor; 'per call' = least squares on log(error - floor) of single calls with error > 10 x floor (as in round 2, which used error > 1e-14). 95 % bootstrap intervals over calls.
+
+| set | variant | calls | floor | binned, kappa < 0.1 | binned, kappa < 0.18 | binned, wdt_max < 0.1 | per call, all kappa (round-2 style) | per call, kappa < 0.1 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Kepler e = 0.5, all phases | V2 | 4000 | 1.7e-16 | 7.00 [6.81, 7.22] (6 bins) | 6.56 [6.46, 6.67] | 7.04 [6.85, 7.22] | 4.24 [4.11, 4.35] (n = 1281) | 6.87 [6.74, 6.99] (n = 614) |
+| Kepler e = 0.5, all phases | V0 | 4000 | 2.5e-16 | 9.73 [8.90, 10.08] (4 bins) | 8.24 [7.52, 8.52] | 7.04 [6.87, 7.53] | 4.16 [3.99, 4.34] (n = 1061) | 8.35 [8.06, 8.66] (n = 394) |
+| Kepler e = 0.91, all phases | V2 | 4000 | 1.8e-16 | 7.05 [6.88, 7.24] (6 bins) | 6.18 [6.07, 6.33] | 7.40 [7.29, 7.59] | 3.61 [3.39, 3.86] (n = 1176) | 4.49 [3.77, 5.45] (n = 682) |
+| Kepler e = 0.91, all phases | V0 | 4000 | 2.5e-16 | 8.40 [7.82, 8.89] (4 bins) | 6.97 [6.71, 7.23] | 7.67 [7.49, 7.87] | 3.46 [3.20, 3.75] (n = 956) | 4.28 [3.23, 6.15] (n = 462) |
+| Kepler e = 0.99, all phases | V2 | 4000 | 1.8e-16 | 7.00 [6.80, 7.21] (6 bins) | 6.18 [6.06, 6.31] | 7.27 [7.14, 7.42] | 3.79 [3.53, 4.03] (n = 1137) | 5.94 [5.35, 6.56] (n = 656) |
+| Kepler e = 0.99, all phases | V0 | 4000 | 2.5e-16 | 8.43 [7.79, 8.90] (4 bins) | 6.84 [6.58, 7.15] | 7.45 [7.24, 7.71] | 3.55 [3.26, 3.84] (n = 943) | 3.97 [3.11, 5.85] (n = 462) |
+| real old (cal. half), aligned | V2 | 8373 | 4.5e-16 | 4.99 [4.49, 5.50] (4 bins) | 5.24 [4.82, 5.46] | 5.29 [4.70, 5.56] | 3.50 [3.34, 3.65] (n = 2207) | 2.38 [2.12, 2.64] (n = 1580) |
+| real old (cal. half), raw (not aligned) | V2 | 8373 | 1.5e-13 | nan [nan, nan] (1 bins) | 3.53 [2.91, 4.18] | nan [nan, nan] | 2.32 [1.84, 2.88] (n = 683) | -0.05 [-0.21, 0.47] (n = 148) |
+| real old start states, perturbers removed, bound, slowdown 1, vs analytic | V2 | 6496 | 2.4e-16 | 6.15 [5.79, 6.54] (4 bins) | 5.83 [5.53, 6.04] | 6.17 [5.80, 6.65] | 4.13 [3.94, 4.31] (n = 1847) | 3.24 [2.84, 3.66] (n = 1346) |
+| real old (cal. half), aligned | V0 | 8373 | 5.1e-16 | 4.08 [3.22, 4.50] (3 bins) | 5.52 [4.99, 5.84] | 4.43 [3.16, 4.80] | 3.25 [3.01, 3.48] (n = 1455) | 1.12 [0.89, 1.37] (n = 843) |
+| real old (cal. half), raw (not aligned) | V0 | 8373 | 1.1e-15 | 4.55 [0.02, 5.14] (3 bins) | 5.09 [0.65, 5.56] | 3.77 [0.51, 4.47] | 0.72 [0.66, 0.79] (n = 3002) | 0.03 [-0.02, 0.08] (n = 2396) |
+| real old start states, perturbers removed, bound, slowdown 1, vs analytic | V0 | 6496 | 3.4e-16 | nan [nan, nan] (2 bins) | 5.77 [4.83, 6.51] | 5.85 [4.57, 6.81] | 3.20 [2.76, 3.73] (n = 954) | 0.83 [0.53, 1.23] (n = 459) |
+| real new, aligned | V2 | 12641 | 4.4e-16 | 3.65 [3.00, 4.01] (3 bins) | 4.46 [3.93, 4.74] | 3.74 [3.04, 4.27] | 2.53 [2.38, 2.67] (n = 2309) | 1.07 [0.95, 1.21] (n = 1544) |
+| real new, raw (not aligned) | V2 | 12641 | 1.4e-13 | nan [nan, nan] (1 bins) | 2.47 [2.17, 2.70] | nan [nan, nan] | 1.36 [1.14, 1.61] (n = 771) | 0.05 [-0.01, 0.11] (n = 152) |
+| real new start states, perturbers removed, bound, slowdown 1, vs analytic | V2 | 7907 | 2.3e-16 | 5.41 [4.70, 5.93] (3 bins) | 5.54 [5.20, 5.82] | 5.49 [4.87, 6.11] | 3.38 [3.18, 3.61] (n = 1457) | 1.76 [1.52, 2.04] (n = 939) |
+| real new, aligned | V0 | 12641 | 5.1e-16 | nan [2.11, 2.67] (2 bins) | 4.41 [3.56, 4.82] | 2.93 [2.61, 3.47] | 2.25 [2.07, 2.41] (n = 1726) | 0.50 [0.42, 0.60] (n = 1002) |
+| real new, raw (not aligned) | V0 | 12641 | 1.8e-15 | nan [-0.28, 0.27] (2 bins) | 4.13 [0.49, 4.88] | 2.66 [1.79, 3.84] | 0.50 [0.45, 0.55] (n = 3788) | 0.07 [0.03, 0.11] (n = 3091) |
+| real new start states, perturbers removed, bound, slowdown 1, vs analytic | V0 | 7907 | 3.1e-16 | nan [nan, nan] (2 bins) | 3.33 [3.11, 3.60] | 4.00 [3.60, 4.39] | 2.13 [1.86, 2.41] (n = 1000) | 0.39 [0.32, 0.50] (n = 491) |
+
+Kepler sets split by phase (V2, per call, kappa < 0.1, floor of the subset):
+
+| e | r/a | calls | floor | p | C |
+| --- | --- | --- | --- | --- | --- |
+| 0.91 | > 0.5 | 3733 | 1.8e-16 | 6.90 [6.83, 6.98] (n = 629) | 0.00159 |
+| 0.91 | < 0.5 | 267 | 3.6e-16 | 1.17 [0.83, 2.09] (n = 38) | 2.42e-12 |
+| 0.99 | > 0.5 | 3759 | 1.8e-16 | 6.86 [6.77, 6.96] (n = 620) | 0.00123 |
+| 0.99 | < 0.5 | 241 | 3.9e-16 | 2.01 [1.24, 4.77] (n = 28) | 3.54e-11 |
+
+Median error by kappa (Kepler e = 0.91; real old calls, aligned) and the median step size omega x dt of the largest accepted step (V2):
+
+| kappa | Kepler calls | Kepler V0 | Kepler V2 | V2 wdt_max | V2 accepted steps | real calls | real V0 | real V2 | real V2 wdt_max |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.001 | 226 | 2.8e-16 | 2.1e-16 | 0.00134 | 2.35 | 315 | 4.7e-16 | 4.3e-16 | 0.00141 |
+| 0.00178 | 249 | 2.8e-16 | 1.9e-16 | 0.00238 | 2.42 | 554 | 6.2e-16 | 5.1e-16 | 0.00241 |
+| 0.00316 | 232 | 2.7e-16 | 2e-16 | 0.00422 | 2.43 | 950 | 6.5e-16 | 5.9e-16 | 0.00452 |
+| 0.00562 | 210 | 2.6e-16 | 2e-16 | 0.00776 | 2.43 | 1794 | 7.6e-16 | 7.2e-16 | 0.0077 |
+| 0.01 | 201 | 2.8e-16 | 3.6e-16 | 0.0137 | 2.57 | 3421 | 9.6e-16 | 9.3e-16 | 0.0136 |
+| 0.0178 | 236 | 4.2e-16 | 6.3e-15 | 0.023 | 2.49 | 3934 | 1.3e-15 | 1.5e-15 | 0.0236 |
+| 0.0316 | 238 | 5.4e-14 | 4.9e-13 | 0.0423 | 2.60 | 2845 | 2.2e-15 | 4.9e-15 | 0.0402 |
+| 0.0562 | 234 | 9.4e-12 | 2.3e-11 | 0.0744 | 2.95 | 1420 | 7.7e-15 | 6.6e-14 | 0.0702 |
+| 0.1 | 189 | 2.9e-10 | 3.5e-10 | 0.102 | 3.67 | 842 | 3.1e-13 | 1.5e-12 | 0.124 |
+| 0.178 | 164 | 9e-10 | 9.9e-10 | 0.117 | 4.29 | 345 | 7.5e-12 | 2.4e-11 | 0.202 |
+| 0.316 | 57 | 3.3e-09 | 3.3e-09 | 0.172 | 5.26 | 56 | 9.5e-11 | 1.5e-10 | 0.351 |
+| 0.562 | 36 | 1.3e-08 | 1.3e-08 | 0.298 | 6.64 | 23 | 3.8e-09 | 3.4e-09 | 0.562 |
+| 1 | 19 | 9.8e-08 | 9.8e-08 | 0.602 | 9.11 | 2 | 4.9e-07 | 4.5e-07 | 3.46 |
+| 1.78 | 12 | 7.6e-08 | 7.6e-08 | 0.652 | 9.33 | 1 | 4.7e-09 | 5.2e-08 | 2.19 |
+
+## C. Ratios above 1: absolute size and growth with the number of calls
+
+
+### Kepler e = 0.5, 32 configurations: phase abs(dM) [rad]
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | median 1e+06 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 9.6e-14 | 3.9e-12 | 9.8e-11 | 4.2e-09 | 1.50 [1.35, 1.72] | 3.4e-09 [1.5e-09, 1.1e-08] | 4.2e-09 | 1.1e-07 [3.4e-08, 5.4e-07] |
+| V2-2 | 8.3e-14 | 3.2e-12 | 1.3e-10 | 4.2e-09 | 1.60 [1.49, 1.74] | 5.2e-09 [3.2e-09, 9.2e-09] | 4.2e-09 | 2.1e-07 [1e-07, 5e-07] |
+| V2-a(1e-15) | 6.3e-14 | 2.3e-12 | 9.3e-11 | 3.5e-09 | 1.59 [1.45, 1.67] | 3.5e-09 [1.6e-09, 5.7e-09] | 3.5e-09 | 1.4e-07 [4.8e-08, 2.6e-07] |
+- ratio V2-2 / V0 (median): 1e+03: 0.86 [0.43, 1.59]; 1e+04: 0.82 [0.45, 1.92]; 1e+05: 1.34 [0.59, 2.66]; 1e+06: 1.00 [0.55, 1.78]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.65 [0.41, 1.15]; 1e+04: 0.58 [0.36, 1.21]; 1e+05: 0.96 [0.45, 1.66]; 1e+06: 0.82 [0.31, 1.27]
+
+### Kepler e = 0.5: abs(dE/E)
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | median 1e+06 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 2.9e-14 | 9.8e-14 | 3.2e-13 | 1.1e-12 | 0.52 [0.40, 0.74] | 1.1e-12 [5.3e-13, 2.2e-12] | 1.1e-12 | 3.5e-12 [1.3e-12, 1.2e-11] |
+| V2-2 | 1.8e-14 | 7.7e-14 | 3e-13 | 1.3e-12 | 0.62 [0.48, 0.73] | 1.3e-12 [7.7e-13, 1.9e-12] | 1.3e-12 | 5.2e-12 [2.3e-12, 1e-11] |
+| V2-a(1e-15) | 1.8e-14 | 4.8e-14 | 2.1e-13 | 7.1e-13 | 0.53 [0.35, 0.66] | 6.4e-13 [2.4e-13, 1.2e-12] | 7.1e-13 | 2.2e-12 [5.5e-13, 5.4e-12] |
+- ratio V2-2 / V0 (median): 1e+03: 0.60 [0.32, 1.76]; 1e+04: 0.79 [0.51, 1.44]; 1e+05: 0.94 [0.58, 1.58]; 1e+06: 1.18 [0.56, 1.58]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.62 [0.34, 1.72]; 1e+04: 0.49 [0.31, 0.85]; 1e+05: 0.65 [0.36, 1.16]; 1e+06: 0.64 [0.35, 1.29]
+
+### Kepler e = 0.5: abs(da/a)
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | median 1e+06 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 2.9e-14 | 9.8e-14 | 3.2e-13 | 1.1e-12 | 0.52 [0.39, 0.72] | 1.1e-12 [5.2e-13, 2.1e-12] | 1.1e-12 | 3.5e-12 [1.3e-12, 1.1e-11] |
+| V2-2 | 1.8e-14 | 7.7e-14 | 3e-13 | 1.3e-12 | 0.61 [0.47, 0.73] | 1.3e-12 [7.2e-13, 2e-12] | 1.3e-12 | 5.1e-12 [2.1e-12, 1.1e-11] |
+| V2-a(1e-15) | 1.8e-14 | 4.8e-14 | 2.1e-13 | 7.1e-13 | 0.53 [0.35, 0.65] | 6.4e-13 [2.5e-13, 1.2e-12] | 7.1e-13 | 2.2e-12 [5.6e-13, 5.3e-12] |
+- ratio V2-2 / V0 (median): 1e+03: 0.60 [0.31, 1.80]; 1e+04: 0.79 [0.51, 1.47]; 1e+05: 0.94 [0.63, 1.59]; 1e+06: 1.18 [0.58, 1.60]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.62 [0.33, 1.79]; 1e+04: 0.49 [0.31, 0.83]; 1e+05: 0.65 [0.37, 1.22]; 1e+06: 0.64 [0.36, 1.19]
+
+### Kepler e = 0.91, 32 configurations: phase abs(dM) [rad]
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | median 1e+06 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 4.1e-12 | 3.6e-11 | 4.8e-10 | 7.6e-09 | 1.03 [0.89, 1.09] | 4.8e-09 [2.1e-09, 6.8e-09] | 7.6e-09 | 5.2e-08 [1.6e-08, 8.3e-08] |
+| V2-2 | 1.7e-13 | 5.7e-12 | 2e-10 | 5.6e-09 | 1.53 [1.34, 1.70] | 6.7e-09 [2.5e-09, 1.4e-08] | 5.6e-09 | 2.3e-07 [5.3e-08, 7e-07] |
+| V2-a(1e-15) | 9.1e-14 | 8.9e-12 | 2.2e-10 | 7.8e-09 | 1.69 [1.47, 1.83] | 1.3e-08 [5.9e-09, 2.4e-08] | 7.8e-09 | 6.5e-07 [1.9e-07, 1.6e-06] |
+- ratio V2-2 / V0 (median): 1e+03: 0.04 [0.02, 0.06]; 1e+04: 0.16 [0.12, 0.21]; 1e+05: 0.42 [0.23, 0.73]; 1e+06: 0.74 [0.41, 1.02]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.02 [0.01, 0.05]; 1e+04: 0.24 [0.20, 0.31]; 1e+05: 0.46 [0.31, 0.81]; 1e+06: 1.02 [0.53, 1.64]
+
+### Kepler e = 0.91: abs(dE/E)
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | median 1e+06 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 5.4e-14 | 1.4e-13 | 6.6e-13 | 1.7e-12 | 0.54 [0.43, 0.72] | 2.1e-12 [1.2e-12, 3.9e-12] | 1.7e-12 | 7.3e-12 [3.3e-12, 2e-11] |
+| V2-2 | 5.5e-14 | 1.2e-13 | 4.6e-13 | 1.1e-12 | 0.46 [0.33, 0.74] | 1.2e-12 [5.6e-13, 3.1e-12] | 1.1e-12 | 3.6e-12 [1.2e-12, 1.7e-11] |
+| V2-a(1e-15) | 4.6e-14 | 1.9e-13 | 5.6e-13 | 1.7e-12 | 0.54 [0.38, 0.76] | 2e-12 [1.1e-12, 4.1e-12] | 1.7e-12 | 7e-12 [2.6e-12, 2.3e-11] |
+- ratio V2-2 / V0 (median): 1e+03: 1.01 [0.32, 2.24]; 1e+04: 0.83 [0.34, 1.44]; 1e+05: 0.70 [0.40, 1.06]; 1e+06: 0.65 [0.30, 1.17]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.86 [0.36, 2.37]; 1e+04: 1.35 [0.71, 2.27]; 1e+05: 0.84 [0.59, 1.23]; 1e+06: 1.00 [0.58, 1.81]
+
+### Kepler e = 0.91: abs(da/a)
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | median 1e+06 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 5.4e-14 | 1.4e-13 | 6.6e-13 | 1.7e-12 | 0.54 [0.43, 0.72] | 2.1e-12 [1.2e-12, 3.7e-12] | 1.7e-12 | 7.3e-12 [3.3e-12, 1.9e-11] |
+| V2-2 | 5.5e-14 | 1.2e-13 | 4.6e-13 | 1.1e-12 | 0.46 [0.32, 0.73] | 1.2e-12 [5.6e-13, 2.9e-12] | 1.1e-12 | 3.6e-12 [1.2e-12, 1.5e-11] |
+| V2-a(1e-15) | 4.6e-14 | 1.9e-13 | 5.6e-13 | 1.7e-12 | 0.54 [0.38, 0.75] | 2e-12 [1.1e-12, 4.2e-12] | 1.7e-12 | 7e-12 [2.6e-12, 2.4e-11] |
+- ratio V2-2 / V0 (median): 1e+03: 1.01 [0.29, 2.26]; 1e+04: 0.83 [0.31, 1.44]; 1e+05: 0.70 [0.38, 1.04]; 1e+06: 0.65 [0.33, 1.15]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.85 [0.37, 2.28]; 1e+04: 1.35 [0.71, 2.34]; 1e+05: 0.84 [0.55, 1.23]; 1e+06: 1.00 [0.56, 1.80]
+
+### Kepler e = 0.99, 32 configurations: phase abs(dM) [rad]
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | median 1e+06 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 4.6e-09 | 3.5e-08 | 3.4e-07 | 3.4e-06 | 0.93 [0.93, 1.01] | 2.8e-06 [2.7e-06, 3.5e-06] | 3.4e-06 | 2.4e-05 [2.3e-05, 3.7e-05] |
+| V2-2 | 3.2e-09 | 2.7e-08 | 2.7e-07 | 2.7e-06 | 0.96 [0.95, 1.05] | 2.4e-06 [2.3e-06, 3.1e-06] | 2.7e-06 | 2.2e-05 [2.1e-05, 3.5e-05] |
+| V2-a(1e-15) | 3e-09 | 2.6e-08 | 2.6e-07 | 2.6e-06 | 0.97 [0.95, 1.10] | 2.4e-06 [2.2e-06, 3.5e-06] | 2.6e-06 | 2.2e-05 [2e-05, 4.4e-05] |
+- ratio V2-2 / V0 (median): 1e+03: 0.69 [0.53, 0.71]; 1e+04: 0.77 [0.76, 0.81]; 1e+05: 0.80 [0.79, 0.80]; 1e+06: 0.79 [0.78, 0.80]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.66 [0.45, 0.70]; 1e+04: 0.74 [0.73, 0.79]; 1e+05: 0.77 [0.76, 0.78]; 1e+06: 0.77 [0.76, 0.77]
+
+### Kepler e = 0.99: abs(dE/E)
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | median 1e+06 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 1.6e-13 | 4.5e-13 | 1.5e-12 | 5.7e-12 | 0.48 [0.37, 0.80] | 4.4e-12 [2.9e-12, 1.4e-11] | 5.7e-12 | 1.3e-11 [6.7e-12, 8.7e-11] |
+| V2-2 | 6.5e-14 | 3.5e-13 | 7.3e-13 | 2.2e-12 | 0.52 [0.29, 0.79] | 2.9e-12 [8.4e-13, 9.2e-12] | 2.2e-12 | 9.6e-12 [1.7e-12, 5.4e-11] |
+| V2-a(1e-15) | 1e-13 | 5.3e-13 | 1.4e-12 | 7.1e-12 | 0.57 [0.43, 0.75] | 5.9e-12 [2.7e-12, 1.2e-11] | 7.1e-12 | 2.2e-11 [7.4e-12, 6.5e-11] |
+- ratio V2-2 / V0 (median): 1e+03: 0.40 [0.15, 1.35]; 1e+04: 0.79 [0.40, 1.38]; 1e+05: 0.49 [0.17, 1.06]; 1e+06: 0.39 [0.27, 0.85]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.64 [0.32, 1.83]; 1e+04: 1.18 [0.66, 1.80]; 1e+05: 0.96 [0.48, 1.38]; 1e+06: 1.24 [0.71, 2.49]
+
+### Kepler e = 0.99: abs(da/a)
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | median 1e+06 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 1.6e-13 | 4.5e-13 | 1.5e-12 | 5.7e-12 | 0.48 [0.38, 0.81] | 4.4e-12 [2.9e-12, 1.4e-11] | 5.7e-12 | 1.3e-11 [7.1e-12, 8.6e-11] |
+| V2-2 | 6.5e-14 | 3.5e-13 | 7.3e-13 | 2.2e-12 | 0.52 [0.29, 0.83] | 2.9e-12 [8.5e-13, 1.1e-11] | 2.2e-12 | 9.6e-12 [1.7e-12, 7.7e-11] |
+| V2-a(1e-15) | 1e-13 | 5.3e-13 | 1.4e-12 | 7.1e-12 | 0.57 [0.44, 0.74] | 5.9e-12 [2.8e-12, 1.1e-11] | 7.1e-12 | 2.2e-11 [8e-12, 6.2e-11] |
+- ratio V2-2 / V0 (median): 1e+03: 0.40 [0.17, 1.49]; 1e+04: 0.79 [0.42, 1.41]; 1e+05: 0.49 [0.17, 1.07]; 1e+06: 0.39 [0.25, 0.87]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.64 [0.34, 2.10]; 1e+04: 1.18 [0.65, 1.85]; 1e+05: 0.96 [0.50, 1.38]; 1e+06: 1.24 [0.71, 2.49]
+
+### Hierarchical triple, 32 configurations: abs(dE/E)
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 3.7e-14 | 1.2e-13 | 4.1e-13 | 0.52 [0.40, 0.65] | 1.4e-12 [7.9e-13, 2.8e-12] | - | 4.5e-12 [2.1e-12, 1.2e-11] |
+| V2-2 | 3.6e-14 | 1.2e-13 | 5.3e-13 | 0.58 [0.49, 0.71] | 2e-12 [1.2e-12, 4e-12] | - | 7.6e-12 [3.9e-12, 1.9e-11] |
+| V2-a(1e-15) | 4e-14 | 1.2e-13 | 3.7e-13 | 0.48 [0.39, 0.60] | 1.1e-12 [6.8e-13, 2e-12] | - | 3.4e-12 [1.7e-12, 7.9e-12] |
+- ratio V2-2 / V0 (median): 1e+03: 0.98 [0.55, 1.53]; 1e+04: 1.04 [0.71, 2.28]; 1e+05: 1.30 [0.65, 2.17]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 1.09 [0.60, 1.48]; 1e+04: 1.03 [0.64, 2.16]; 1e+05: 0.90 [0.42, 1.52]
+
+### Reversibility, e = 0.5, 32 configurations: abs(dr)/abs(r) after N calls forward and N back
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 1e-13 | 4.4e-12 | 1.1e-10 | 1.52 [1.28, 1.64] | 4.1e-09 [1.2e-09, 6.2e-09] | - | 1.4e-07 [2.2e-08, 2.7e-07] |
+| V2-2 | 1.1e-13 | 2.5e-12 | 1e-10 | 1.49 [1.40, 1.57] | 2.9e-09 [1.8e-09, 4.2e-09] | - | 8.9e-08 [4.7e-08, 1.6e-07] |
+| V2-a(1e-15) | 8.9e-14 | 2.9e-12 | 7.4e-11 | 1.46 [1.32, 1.63] | 2.2e-09 [1.3e-09, 6e-09] | - | 6.4e-08 [2.8e-08, 2.4e-07] |
+- ratio V2-2 / V0 (median): 1e+03: 1.02 [0.56, 2.12]; 1e+04: 0.56 [0.39, 0.93]; 1e+05: 0.90 [0.63, 2.18]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.85 [0.43, 1.70]; 1e+04: 0.67 [0.42, 1.07]; 1e+05: 0.65 [0.45, 2.16]
+
+### Reversibility, e = 0.91, 32 configurations: abs(dr)/abs(r) after N calls forward and N back
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 2.7e-13 | 2.6e-12 | 1.1e-10 | 1.31 [1.13, 1.44] | 1.7e-09 [6.3e-10, 4.7e-09] | - | 3.5e-08 [8.8e-09, 1.3e-07] |
+| V2-2 | 8.1e-14 | 3.4e-12 | 6.3e-11 | 1.45 [1.24, 1.66] | 2e-09 [8.6e-10, 7.2e-09] | - | 5.7e-08 [1.5e-08, 3.1e-07] |
+| V2-a(1e-15) | 8.6e-14 | 4.2e-12 | 7.5e-11 | 1.47 [1.30, 1.64] | 2.6e-09 [1.1e-09, 6.6e-09] | - | 7.7e-08 [2.2e-08, 2.8e-07] |
+- ratio V2-2 / V0 (median): 1e+03: 0.30 [0.17, 0.64]; 1e+04: 1.32 [0.78, 1.98]; 1e+05: 0.58 [0.34, 1.34]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 0.32 [0.16, 0.66]; 1e+04: 1.59 [0.74, 2.58]; 1e+05: 0.69 [0.36, 1.43]
+
+### Reversibility, e = 0.99, 32 configurations: abs(dr)/abs(r) after N calls forward and N back
+
+| variant | median 1e+03 | median 1e+04 | median 1e+05 | p (fit 1e3-1e5) [95 % CI] | extrapolated 1e6 [95 % CI] | measured 1e6 | extrapolated 1e7 [95 % CI] |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| V0 | 3.3e-12 | 2.6e-11 | 5.3e-10 | 1.10 [0.80, 1.37] | 5.7e-09 [1.1e-09, 2.5e-08] | - | 7.2e-08 [7.2e-09, 5.5e-07] |
+| V2-2 | 9.4e-11 | 1.8e-10 | 5.2e-10 | 0.37 [0.24, 0.62] | 1.2e-09 [5.3e-10, 4.2e-09] | - | 2.7e-09 [9.2e-10, 1.6e-08] |
+| V2-a(1e-15) | 9.9e-11 | 3.1e-10 | 8e-10 | 0.45 [0.26, 0.70] | 2.4e-09 [9.6e-10, 7.3e-09] | - | 6.7e-09 [1.9e-09, 3.6e-08] |
+- ratio V2-2 / V0 (median): 1e+03: 28.28 [10.75, 73.75]; 1e+04: 6.92 [1.99, 21.30]; 1e+05: 1.00 [0.61, 2.26]
+- ratio V2-a(1e-15) / V0 (median): 1e+03: 29.79 [10.93, 77.97]; 1e+04: 11.73 [2.87, 30.67]; 1e+05: 1.53 [0.83, 3.46]
+time model: t = 4.626 us x calls + 6.4970 us x trials; V0 unmodified 2.700 s
+  v0: measured 2.693 s, model 2.698 s
+  v2: measured 0.721 s, model 0.724 s
+  v2n2: measured 0.920 s, model 0.888 s
+  va15: measured 0.842 s, model 0.824 s
+  v2s: measured 0.619 s, model 0.655 s
+  v2s2: measured 0.824 s, model 0.827 s
+  v2e2: measured 0.824 s, model 0.827 s
+V0 per-call error where truncation is negligible (calibration half, kappa < 0.01, 1927 calls): position 50/99/99.9/max 6.8e-16 / 4.2e-15 / 9.2e-15 / 6.3e-14, |dE/Epot| 5.3e-16 / 2.4e-15 / 3.5e-15 / 3.9e-15
+  sensitivity: floor 1e-14 / 1e-14: v2 failing on cal 1169, smallest kappa 0.01014
+  sensitivity: floor 1e-14 / 1e-14: v2n2 failing on cal 20, smallest kappa 0.03637
+  sensitivity: floor 1e-14 / 1e-14: va15 failing on cal 111, smallest kappa 0.01014
+  sensitivity: floor 3e-14 / 3e-14: v2 failing on cal 877, smallest kappa 0.02981
+  sensitivity: floor 3e-14 / 3e-14: v2n2 failing on cal 3, smallest kappa 0.08159
+  sensitivity: floor 3e-14 / 3e-14: va15 failing on cal 22, smallest kappa 0.02981
+floor used: position 6.26e-14, |dE/Epot| 3.87e-15 (largest V0 value on those calls)
+
+### v2: calibration half, 740 failing calls of 8373 (8.84 %)
+failing calls: kappa min 0.03377, |dE/Epot| (variant) min 0, wdt_max min 0.03342, dH_max min 6.24e-17
+
+- kappa gate: kmax = 0.03374
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 740 | 740 (100 %) | 30.53 % | 0.00 % | 13.55 / 3.08 / 6.28 | 0.490 | 1.02 [0.99, 1.04] | 1.00 [1.00, 1.00] | 0.79 [0.77, 0.83] | 1.00 [1.00, 1.00] |
+| eval-old | 743 | 742 (100 %) | 30.92 % | 0.00 % | 13.48 / 3.08 / 6.27 | 0.492 | 1.02 [1.00, 1.04] | 1.00 [1.00, 1.00] | 0.80 [0.78, 0.82] | 1.00 [1.00, 1.00] |
+| eval-new | 527 | 527 (100 %) | 25.57 % | 0.00 % | 13.29 / 3.08 / 5.67 | 0.456 | 0.96 [0.95, 0.98] | 1.00 [1.00, 1.00] | 0.78 [0.76, 0.80] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 412 | 412 (100 %) | 100.00 % | 0.00 % | 14.83 / 6.45 / 14.83 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 41 | 41 (100 %) | 88.25 % | 0.00 % | 49.35 / 42.20 / 48.23 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.94 [0.91, 0.97] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 1 | 1 (100 %) | 100.00 % | 0.00 % | 15.61 / 6.44 / 15.61 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 0.00 % | 11.64 / 2.11 / 2.11 |  | 0.85 [0.82, 0.88] | 0.82 [0.73, 0.93] | 0.70 [0.65, 0.77] | 0.72 [0.63, 0.79] |
+| Kepler e=0.5 | 324 | 298 (92 %) | 26.75 % | 0.00 % | 11.97 / 3.10 / 5.40 |  | 0.79 [0.76, 0.82] | 1.00 [1.00, 1.00] | 0.89 [0.85, 0.91] | 0.85 [0.81, 0.91] |
+| Kepler e=0.91 | 282 | 254 (90 %) | 23.52 % | 0.00 % | 12.07 / 3.13 / 5.15 |  | 0.74 [0.72, 0.79] | 1.00 [1.00, 1.00] | 0.70 [0.65, 0.75] | 0.89 [0.83, 0.97] |
+| Kepler e=0.99 | 268 | 246 (92 %) | 23.08 % | 0.00 % | 12.17 / 3.15 / 5.14 |  | 0.74 [0.71, 0.78] | 1.00 [1.00, 1.00] | 0.91 [0.79, 0.99] | 0.92 [0.83, 1.00] |
+
+- energy gate: emax = 0
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 740 | 736 (99 %) | 0.00 % | 98.33 % | 13.55 / 3.08 / 16.40 | 1.249 | 1.01 [1.00, 1.01] | 1.00 [1.00, 1.00] | 0.98 [0.97, 0.99] | 1.00 [1.00, 1.00] |
+| eval-old | 743 | 739 (99 %) | 0.00 % | 98.26 % | 13.48 / 3.08 / 16.33 | 1.250 | 1.00 [1.00, 1.01] | 1.00 [1.00, 1.00] | 0.98 [0.97, 0.99] | 1.00 [1.00, 1.00] |
+| eval-new | 527 | 525 (100 %) | 0.00 % | 99.30 % | 13.29 / 3.08 / 16.28 | 1.264 | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 412 | 380 (92 %) | 0.00 % | 95.20 % | 14.83 / 6.45 / 20.61 |  | 1.01 [0.99, 1.05] | 1.00 [1.00, 1.00] | 0.95 [0.92, 0.97] | 1.00 [1.00, 1.00] |
+| syn flybys | 41 | 41 (100 %) | 0.00 % | 96.80 % | 49.35 / 42.20 / 90.86 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.98 [0.97, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 1 | 1 (100 %) | 0.00 % | 88.05 % | 15.61 / 6.44 / 20.26 |  | 1.00 [1.00, 1.01] | 1.00 [1.00, 1.04] | 0.90 [0.87, 0.93] | 1.00 [0.99, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 81.85 % | 11.64 / 2.11 / 11.63 |  | 0.96 [0.95, 0.98] | 0.97 [0.88, 1.05] | 0.76 [0.69, 0.82] | 0.98 [0.95, 1.00] |
+| Kepler e=0.5 | 324 | 268 (83 %) | 0.00 % | 81.53 % | 11.97 / 3.10 / 12.90 |  | 0.95 [0.94, 0.97] | 1.00 [1.00, 1.00] | 0.87 [0.82, 0.90] | 0.97 [0.94, 1.00] |
+| Kepler e=0.91 | 282 | 225 (80 %) | 0.00 % | 77.92 % | 12.07 / 3.13 / 12.63 |  | 0.93 [0.90, 0.96] | 1.00 [1.00, 1.00] | 0.68 [0.65, 0.73] | 1.00 [0.95, 1.00] |
+| Kepler e=0.99 | 268 | 214 (80 %) | 0.00 % | 76.17 % | 12.17 / 3.15 / 12.54 |  | 0.92 [0.89, 0.95] | 1.00 [1.00, 1.00] | 0.85 [0.73, 0.92] | 0.98 [0.92, 1.00] |
+
+- step gate (wdt_max): wmax = 0.03339
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 740 | 740 (100 %) | 0.00 % | 30.73 % | 13.55 / 3.08 / 7.32 | 0.579 | 1.02 [0.99, 1.03] | 1.00 [1.00, 1.00] | 0.80 [0.77, 0.83] | 1.00 [1.00, 1.00] |
+| eval-old | 743 | 742 (100 %) | 0.00 % | 30.97 % | 13.48 / 3.08 / 7.30 | 0.580 | 1.02 [1.00, 1.04] | 1.00 [1.00, 1.00] | 0.80 [0.78, 0.82] | 1.00 [1.00, 1.00] |
+| eval-new | 527 | 527 (100 %) | 0.00 % | 25.73 % | 13.29 / 3.08 / 6.55 | 0.532 | 0.96 [0.95, 0.98] | 1.00 [1.00, 1.00] | 0.78 [0.76, 0.80] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 412 | 412 (100 %) | 0.00 % | 100.00 % | 14.83 / 6.45 / 21.28 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 41 | 36 (88 %) | 0.00 % | 86.80 % | 49.35 / 42.20 / 88.78 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.94 [0.91, 0.97] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 1 | 1 (100 %) | 0.00 % | 100.00 % | 15.61 / 6.44 / 22.05 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 0.00 % | 11.64 / 2.11 / 2.11 |  | 0.85 [0.82, 0.88] | 0.82 [0.71, 0.92] | 0.70 [0.66, 0.76] | 0.72 [0.63, 0.79] |
+| Kepler e=0.5 | 324 | 299 (92 %) | 0.00 % | 26.80 % | 11.97 / 3.10 / 6.62 |  | 0.79 [0.76, 0.82] | 1.00 [1.00, 1.00] | 0.89 [0.85, 0.91] | 0.85 [0.81, 0.91] |
+| Kepler e=0.91 | 282 | 256 (91 %) | 0.00 % | 23.60 % | 12.07 / 3.13 / 6.29 |  | 0.74 [0.72, 0.78] | 1.00 [1.00, 1.00] | 0.70 [0.65, 0.76] | 0.89 [0.82, 0.97] |
+| Kepler e=0.99 | 268 | 248 (93 %) | 0.00 % | 23.15 % | 12.17 / 3.15 / 6.28 |  | 0.74 [0.71, 0.77] | 1.00 [1.00, 1.00] | 0.91 [0.79, 0.99] | 0.92 [0.83, 1.00] |
+
+- dH gate (dH_max): hmax = 6.238e-17
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 740 | 740 (100 %) | 0.00 % | 99.51 % | 13.55 / 3.08 / 16.57 | 1.261 | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.99 [0.99, 1.00] | 1.00 [1.00, 1.00] |
+| eval-old | 743 | 742 (100 %) | 0.00 % | 99.50 % | 13.48 / 3.08 / 16.50 | 1.263 | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.00] |
+| eval-new | 527 | 527 (100 %) | 0.00 % | 99.51 % | 13.29 / 3.08 / 16.32 | 1.267 | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 412 | 411 (100 %) | 0.00 % | 99.95 % | 14.83 / 6.45 / 21.27 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 41 | 41 (100 %) | 0.00 % | 100.00 % | 49.35 / 42.20 / 91.54 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 1 | 1 (100 %) | 0.00 % | 99.70 % | 15.61 / 6.44 / 22.01 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 89.00 % | 11.64 / 2.11 / 12.55 |  | 0.98 [0.97, 1.00] | 1.00 [0.93, 1.06] | 0.89 [0.84, 0.92] | 1.00 [1.00, 1.00] |
+| Kepler e=0.5 | 324 | 310 (96 %) | 0.00 % | 93.47 % | 11.97 / 3.10 / 14.34 |  | 0.98 [0.97, 0.99] | 1.00 [1.00, 1.00] | 0.98 [0.97, 0.99] | 0.99 [0.96, 1.00] |
+| Kepler e=0.91 | 282 | 267 (95 %) | 0.00 % | 90.55 % | 12.07 / 3.13 / 14.18 |  | 0.97 [0.95, 0.99] | 1.00 [1.00, 1.00] | 0.84 [0.77, 0.89] | 1.00 [1.00, 1.00] |
+| Kepler e=0.99 | 268 | 253 (94 %) | 0.00 % | 89.40 % | 12.17 / 3.15 / 14.18 |  | 0.97 [0.96, 0.98] | 1.00 [1.00, 1.00] | 0.92 [0.80, 0.99] | 1.00 [1.00, 1.00] |
+
+- kappa gate + step gate (cheapest on cal): kmax = 0.04255, wmax = 0.03339
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 740 | 740 (100 %) | 23.11 % | 7.62 % | 13.55 / 3.08 / 6.54 | 0.512 | 1.02 [0.99, 1.04] | 1.00 [1.00, 1.00] | 0.80 [0.77, 0.82] | 1.00 [1.00, 1.00] |
+| eval-old | 743 | 742 (100 %) | 22.82 % | 8.15 % | 13.48 / 3.08 / 6.52 | 0.514 | 1.02 [1.00, 1.04] | 1.00 [1.00, 1.00] | 0.80 [0.77, 0.82] | 1.00 [1.00, 1.00] |
+| eval-new | 527 | 527 (100 %) | 18.43 % | 7.29 % | 13.29 / 3.08 / 5.91 | 0.477 | 0.96 [0.95, 0.98] | 1.00 [1.00, 1.00] | 0.78 [0.76, 0.80] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 412 | 412 (100 %) | 100.00 % | 0.00 % | 14.83 / 6.45 / 14.83 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 41 | 41 (100 %) | 86.45 % | 1.90 % | 49.35 / 42.20 / 48.28 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.94 [0.92, 0.97] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 1 | 1 (100 %) | 100.00 % | 0.00 % | 15.61 / 6.44 / 15.61 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 0.00 % | 11.64 / 2.11 / 2.11 |  | 0.85 [0.82, 0.88] | 0.82 [0.71, 0.91] | 0.70 [0.66, 0.76] | 0.72 [0.64, 0.80] |
+| Kepler e=0.5 | 324 | 299 (92 %) | 24.85 % | 1.95 % | 11.97 / 3.10 / 5.47 |  | 0.79 [0.76, 0.82] | 1.00 [1.00, 1.00] | 0.89 [0.85, 0.91] | 0.85 [0.80, 0.91] |
+| Kepler e=0.91 | 282 | 256 (91 %) | 21.18 % | 2.43 % | 12.07 / 3.13 / 5.24 |  | 0.74 [0.72, 0.79] | 1.00 [1.00, 1.00] | 0.70 [0.66, 0.75] | 0.89 [0.83, 0.97] |
+| Kepler e=0.99 | 268 | 248 (93 %) | 20.62 % | 2.53 % | 12.17 / 3.15 / 5.24 |  | 0.74 [0.71, 0.78] | 1.00 [1.00, 1.00] | 0.91 [0.78, 0.99] | 0.92 [0.83, 1.00] |
+
+### v2n2: calibration half, 2 failing calls of 8373 (0.02 %)
+failing calls: kappa min 0.02565, |dE/Epot| (variant) min 1.95e-16, wdt_max min 0.01298, dH_max min 5.51e-16
+
+- kappa gate: kmax = 0.02563
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 2 | 2 (100 %) | 41.49 % | 0.00 % | 13.55 / 3.94 / 7.92 | 0.605 | 0.98 [0.96, 1.00] | 1.00 [1.00, 1.00] | 0.90 [0.87, 0.92] | 1.00 [1.00, 1.00] |
+| eval-old | 6 | 6 (100 %) | 41.41 % | 0.00 % | 13.48 / 3.94 / 7.88 | 0.606 | 0.97 [0.96, 0.99] | 1.00 [1.00, 1.00] | 0.90 [0.88, 0.93] | 1.00 [1.00, 1.00] |
+| eval-new | 6 | 5 (83 %) | 36.01 % | 0.00 % | 13.29 / 3.93 / 7.29 | 0.572 | 0.98 [0.97, 1.00] | 1.00 [1.00, 1.00] | 0.87 [0.85, 0.89] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 140 | 140 (100 %) | 100.00 % | 0.00 % | 14.83 / 6.95 / 14.83 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 55 | 55 (100 %) | 90.95 % | 0.00 % | 49.35 / 43.09 / 48.56 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.97 [0.95, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 0 | 0 (0 %) | 100.00 % | 0.00 % | 15.61 / 7.23 / 15.61 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 0.00 % | 11.64 / 3.02 / 3.02 |  | 0.90 [0.87, 0.94] | 0.92 [0.79, 1.04] | 0.81 [0.76, 0.87] | 0.80 [0.69, 0.89] |
+| Kepler e=0.5 | 0 | 0 (0 %) | 29.35 % | 0.00 % | 11.97 / 3.94 / 6.28 |  | 0.83 [0.80, 0.86] | 1.00 [1.00, 1.00] | 0.96 [0.94, 0.97] | 0.92 [0.85, 0.98] |
+| Kepler e=0.91 | 0 | 0 (0 %) | 26.05 % | 0.00 % | 12.07 / 3.95 / 6.01 |  | 0.79 [0.76, 0.82] | 1.00 [1.00, 1.00] | 0.70 [0.66, 0.77] | 0.91 [0.87, 1.02] |
+| Kepler e=0.99 | 2 | 2 (100 %) | 25.77 % | 0.00 % | 12.17 / 3.98 / 6.03 |  | 0.82 [0.78, 0.86] | 1.00 [1.00, 1.00] | 0.92 [0.80, 1.00] | 0.96 [0.84, 1.04] |
+
+- energy gate: emax = 1.952e-16
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 2 | 2 (100 %) | 0.00 % | 77.75 % | 13.55 / 3.94 / 14.48 | 1.104 | 1.00 [0.98, 1.00] | 0.93 [0.80, 1.00] | 0.69 [0.67, 0.71] | 0.97 [0.85, 1.00] |
+| eval-old | 6 | 6 (100 %) | 0.00 % | 78.16 % | 13.48 / 3.94 / 14.49 | 1.111 | 0.99 [0.98, 1.00] | 0.86 [0.71, 0.98] | 0.70 [0.68, 0.72] | 1.00 [1.00, 1.00] |
+| eval-new | 6 | 6 (100 %) | 0.00 % | 80.05 % | 13.29 / 3.93 / 14.59 | 1.134 | 0.99 [0.99, 1.00] | 0.81 [0.75, 1.00] | 0.73 [0.72, 0.75] | 0.99 [0.89, 1.00] |
+| syn e=0.99 peri | 140 | 117 (84 %) | 0.00 % | 85.90 % | 14.83 / 6.95 / 19.73 |  | 0.93 [0.86, 0.97] | 1.00 [0.95, 1.00] | 0.86 [0.81, 0.89] | 1.00 [1.00, 1.00] |
+| syn flybys | 55 | 55 (100 %) | 0.00 % | 91.75 % | 49.35 / 43.09 / 90.63 |  | 1.00 [0.99, 1.01] | 1.00 [1.00, 1.00] | 0.94 [0.91, 0.96] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 0 | 0 (0 %) | 0.00 % | 67.55 % | 15.61 / 7.23 / 17.87 |  | 1.00 [0.99, 1.00] | 1.00 [0.99, 1.00] | 0.56 [0.49, 0.64] | 0.94 [0.90, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 55.15 % | 11.64 / 3.02 / 9.48 |  | 0.94 [0.91, 0.96] | 1.00 [0.88, 1.15] | 0.55 [0.52, 0.57] | 0.96 [0.88, 1.00] |
+| Kepler e=0.5 | 0 | 0 (0 %) | 0.00 % | 60.65 % | 11.97 / 3.94 / 11.28 |  | 0.90 [0.88, 0.92] | 1.00 [0.94, 1.00] | 0.50 [0.50, 0.50] | 0.95 [0.89, 0.99] |
+| Kepler e=0.91 | 0 | 0 (0 %) | 0.00 % | 47.50 % | 12.07 / 3.95 / 9.88 |  | 0.81 [0.78, 0.84] | 1.00 [0.98, 1.00] | 0.64 [0.61, 0.70] | 0.96 [0.91, 1.00] |
+| Kepler e=0.99 | 2 | 2 (100 %) | 0.00 % | 44.25 % | 12.17 / 3.98 / 9.57 |  | 0.81 [0.78, 0.85] | 1.00 [0.83, 1.00] | 0.82 [0.71, 0.88] | 0.98 [0.92, 1.00] |
+
+- step gate (wdt_max): wmax = 0.01297
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 2 | 2 (100 %) | 0.00 % | 41.39 % | 13.55 / 3.94 / 9.60 | 0.744 | 0.98 [0.96, 1.00] | 1.00 [1.00, 1.00] | 0.89 [0.87, 0.93] | 1.00 [1.00, 1.00] |
+| eval-old | 6 | 6 (100 %) | 0.00 % | 41.36 % | 13.48 / 3.94 / 9.57 | 0.745 | 0.98 [0.96, 0.99] | 1.00 [1.00, 1.00] | 0.90 [0.87, 0.93] | 1.00 [1.00, 1.00] |
+| eval-new | 6 | 5 (83 %) | 0.00 % | 35.88 % | 13.29 / 3.93 / 8.75 | 0.694 | 0.98 [0.97, 1.00] | 1.00 [1.00, 1.00] | 0.87 [0.84, 0.89] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 140 | 140 (100 %) | 0.00 % | 100.00 % | 14.83 / 6.95 / 21.78 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 55 | 55 (100 %) | 0.00 % | 90.90 % | 49.35 / 43.09 / 91.36 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.97 [0.94, 0.99] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 0 | 0 (0 %) | 0.00 % | 100.00 % | 15.61 / 7.23 / 22.84 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 0.00 % | 11.64 / 3.02 / 3.02 |  | 0.90 [0.87, 0.94] | 0.92 [0.79, 1.05] | 0.81 [0.75, 0.87] | 0.80 [0.70, 0.90] |
+| Kepler e=0.5 | 0 | 0 (0 %) | 0.00 % | 29.28 % | 11.97 / 3.94 / 7.78 |  | 0.83 [0.81, 0.86] | 1.00 [1.00, 1.00] | 0.96 [0.94, 0.97] | 0.92 [0.86, 0.98] |
+| Kepler e=0.91 | 0 | 0 (0 %) | 0.00 % | 26.05 % | 12.07 / 3.95 / 7.41 |  | 0.79 [0.76, 0.83] | 1.00 [1.00, 1.00] | 0.70 [0.66, 0.77] | 0.91 [0.86, 1.04] |
+| Kepler e=0.99 | 2 | 2 (100 %) | 0.00 % | 25.75 % | 12.17 / 3.98 / 7.42 |  | 0.82 [0.78, 0.85] | 1.00 [1.00, 1.00] | 0.92 [0.80, 1.00] | 0.96 [0.84, 1.05] |
+
+- dH gate (dH_max): hmax = 5.503e-16
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 2 | 2 (100 %) | 0.00 % | 49.11 % | 13.55 / 3.94 / 10.62 | 0.819 | 0.98 [0.97, 1.00] | 0.85 [0.64, 0.95] | 0.76 [0.74, 0.78] | 0.97 [0.86, 1.00] |
+| eval-old | 6 | 3 (50 %) | 0.00 % | 50.13 % | 13.48 / 3.94 / 10.73 | 0.831 | 0.98 [0.97, 0.99] | 0.83 [0.63, 0.97] | 0.75 [0.73, 0.77] | 0.96 [0.93, 1.00] |
+| eval-new | 6 | 5 (83 %) | 0.00 % | 55.70 % | 13.29 / 3.93 / 11.38 | 0.892 | 0.98 [0.97, 0.99] | 0.77 [0.61, 0.92] | 0.75 [0.73, 0.76] | 0.88 [0.76, 1.00] |
+| syn e=0.99 peri | 140 | 83 (59 %) | 0.00 % | 74.65 % | 14.83 / 6.95 / 18.14 |  | 0.88 [0.79, 0.93] | 0.99 [0.86, 1.00] | 0.86 [0.81, 0.89] | 1.00 [1.00, 1.00] |
+| syn flybys | 55 | 55 (100 %) | 0.00 % | 92.75 % | 49.35 / 43.09 / 91.54 |  | 1.00 [0.99, 1.00] | 0.97 [0.90, 1.00] | 0.97 [0.94, 0.99] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 0 | 0 (0 %) | 0.00 % | 20.50 % | 15.61 / 7.23 / 10.68 |  | 0.99 [0.98, 1.00] | 0.97 [0.94, 1.00] | 0.86 [0.80, 0.92] | 0.93 [0.88, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 9.20 % | 11.64 / 3.02 / 4.15 |  | 0.91 [0.88, 0.95] | 0.88 [0.75, 1.00] | 0.77 [0.72, 0.83] | 0.73 [0.65, 0.84] |
+| Kepler e=0.5 | 0 | 0 (0 %) | 0.00 % | 13.63 % | 11.97 / 3.94 / 5.67 |  | 0.85 [0.82, 0.88] | 1.00 [0.96, 1.00] | 0.90 [0.87, 0.92] | 0.86 [0.79, 0.92] |
+| Kepler e=0.91 | 0 | 0 (0 %) | 0.00 % | 10.45 % | 12.07 / 3.95 / 5.34 |  | 0.79 [0.76, 0.82] | 1.00 [0.88, 1.00] | 0.70 [0.66, 0.76] | 0.86 [0.81, 0.95] |
+| Kepler e=0.99 | 2 | 2 (100 %) | 0.00 % | 9.95 % | 12.17 / 3.98 / 5.36 |  | 0.82 [0.78, 0.86] | 1.00 [1.00, 1.00] | 0.91 [0.79, 0.99] | 0.84 [0.80, 1.00] |
+
+- kappa gate + energy gate (cheapest on cal): kmax = 0.1, emax = 3.914e-15
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 2 | 2 (100 %) | 7.52 % | 0.01 % | 13.55 / 3.94 / 4.68 | 0.378 | 0.97 [0.95, 1.00] | 1.00 [1.00, 1.00] | 0.82 [0.79, 0.85] | 1.00 [1.00, 1.00] |
+| eval-old | 6 | 6 (100 %) | 7.63 % | 0.00 % | 13.48 / 3.94 / 4.67 | 0.379 | 0.96 [0.94, 0.98] | 1.00 [1.00, 1.00] | 0.82 [0.80, 0.85] | 1.00 [1.00, 1.00] |
+| eval-new | 6 | 6 (100 %) | 6.12 % | 0.01 % | 13.29 / 3.93 / 4.50 | 0.373 | 0.98 [0.96, 0.99] | 1.00 [1.00, 1.00] | 0.81 [0.79, 0.83] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 140 | 140 (100 %) | 100.00 % | 0.00 % | 14.83 / 6.95 / 14.83 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 55 | 54 (98 %) | 77.55 % | 0.10 % | 49.35 / 43.09 / 47.64 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.94 [0.91, 0.98] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 0 | 0 (0 %) | 100.00 % | 0.00 % | 15.61 / 7.23 / 15.61 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 0.00 % | 11.64 / 3.02 / 3.02 |  | 0.90 [0.87, 0.94] | 0.92 [0.78, 1.05] | 0.81 [0.76, 0.87] | 0.80 [0.70, 0.90] |
+| Kepler e=0.5 | 0 | 0 (0 %) | 16.68 % | 0.00 % | 11.97 / 3.94 / 5.24 |  | 0.83 [0.80, 0.86] | 1.00 [1.00, 1.00] | 0.94 [0.91, 0.95] | 0.88 [0.81, 0.95] |
+| Kepler e=0.91 | 0 | 0 (0 %) | 12.35 % | 0.00 % | 12.07 / 3.95 / 4.94 |  | 0.78 [0.76, 0.81] | 1.00 [1.00, 1.00] | 0.70 [0.66, 0.77] | 0.91 [0.84, 1.00] |
+| Kepler e=0.99 | 2 | 2 (100 %) | 12.03 % | 0.00 % | 12.17 / 3.98 / 4.91 |  | 0.81 [0.77, 0.85] | 1.00 [1.00, 1.00] | 0.92 [0.79, 1.00] | 0.89 [0.82, 1.02] |
+
+### va15: calibration half, 10 failing calls of 8373 (0.12 %)
+failing calls: kappa min 0.03377, |dE/Epot| (variant) min 0, wdt_max min 0.02575, dH_max min 2.29e-16
+
+- kappa gate: kmax = 0.03374
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 10 | 10 (100 %) | 30.53 % | 0.00 % | 13.55 / 3.65 / 6.28 | 0.490 | 1.02 [0.99, 1.03] | 1.00 [1.00, 1.00] | 0.79 [0.77, 0.83] | 1.00 [1.00, 1.00] |
+| eval-old | 12 | 11 (92 %) | 30.92 % | 0.00 % | 13.48 / 3.65 / 6.27 | 0.492 | 1.02 [1.00, 1.03] | 1.00 [1.00, 1.00] | 0.80 [0.78, 0.82] | 1.00 [1.00, 1.00] |
+| eval-new | 10 | 10 (100 %) | 25.57 % | 0.00 % | 13.29 / 3.54 / 5.67 | 0.456 | 0.96 [0.95, 0.98] | 1.00 [1.00, 1.00] | 0.78 [0.76, 0.80] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 89 | 89 (100 %) | 100.00 % | 0.00 % | 14.83 / 16.26 / 14.83 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 41 | 41 (100 %) | 88.25 % | 0.00 % | 49.35 / 42.38 / 48.23 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.94 [0.91, 0.97] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 1 | 1 (100 %) | 100.00 % | 0.00 % | 15.61 / 7.86 / 15.61 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 0.00 % | 11.64 / 2.11 / 2.11 |  | 0.85 [0.82, 0.88] | 0.82 [0.71, 0.92] | 0.70 [0.66, 0.76] | 0.72 [0.64, 0.79] |
+| Kepler e=0.5 | 48 | 22 (46 %) | 26.75 % | 0.00 % | 11.97 / 3.48 / 5.40 |  | 0.79 [0.76, 0.82] | 1.00 [1.00, 1.00] | 0.89 [0.86, 0.91] | 0.85 [0.81, 0.91] |
+| Kepler e=0.91 | 61 | 33 (54 %) | 23.52 % | 0.00 % | 12.07 / 3.43 / 5.15 |  | 0.74 [0.72, 0.79] | 1.00 [1.00, 1.00] | 0.70 [0.66, 0.75] | 0.89 [0.83, 0.98] |
+| Kepler e=0.99 | 62 | 40 (65 %) | 23.08 % | 0.00 % | 12.17 / 3.45 / 5.14 |  | 0.74 [0.71, 0.77] | 1.00 [1.00, 1.00] | 0.91 [0.79, 0.99] | 0.92 [0.84, 1.00] |
+
+- energy gate: emax = 0
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 10 | 9 (90 %) | 0.00 % | 98.36 % | 13.55 / 3.65 / 16.98 | 1.289 | 1.00 [1.00, 1.01] | 1.00 [1.00, 1.00] | 0.98 [0.97, 0.99] | 1.00 [1.00, 1.00] |
+| eval-old | 12 | 12 (100 %) | 0.00 % | 98.29 % | 13.48 / 3.65 / 16.90 | 1.291 | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.98 [0.97, 0.99] | 1.00 [1.00, 1.00] |
+| eval-new | 10 | 10 (100 %) | 0.00 % | 99.26 % | 13.29 / 3.54 / 16.73 | 1.296 | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.99 [0.99, 1.00] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 89 | 86 (97 %) | 0.00 % | 97.75 % | 14.83 / 16.26 / 30.78 |  | 0.99 [0.95, 1.00] | 1.00 [1.00, 1.00] | 0.98 [0.95, 0.99] | 1.00 [1.00, 1.00] |
+| syn flybys | 41 | 41 (100 %) | 0.00 % | 96.75 % | 49.35 / 42.38 / 91.03 |  | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.00] | 0.98 [0.97, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 1 | 1 (100 %) | 0.00 % | 89.35 % | 15.61 / 7.86 / 21.88 |  | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.00] | 0.90 [0.87, 0.93] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 81.85 % | 11.64 / 2.11 / 11.63 |  | 0.96 [0.94, 0.98] | 0.97 [0.88, 1.06] | 0.76 [0.69, 0.83] | 0.98 [0.95, 1.00] |
+| Kepler e=0.5 | 48 | 37 (77 %) | 0.00 % | 82.35 % | 11.97 / 3.48 / 13.39 |  | 0.95 [0.94, 0.97] | 1.00 [1.00, 1.00] | 0.87 [0.83, 0.91] | 0.97 [0.94, 1.00] |
+| Kepler e=0.91 | 61 | 48 (79 %) | 0.00 % | 77.72 % | 12.07 / 3.43 / 12.90 |  | 0.93 [0.90, 0.95] | 1.00 [1.00, 1.00] | 0.68 [0.65, 0.73] | 1.00 [0.99, 1.00] |
+| Kepler e=0.99 | 62 | 52 (84 %) | 0.00 % | 76.17 % | 12.17 / 3.45 / 12.85 |  | 0.92 [0.89, 0.95] | 1.00 [1.00, 1.00] | 0.85 [0.74, 0.92] | 0.98 [0.92, 1.00] |
+
+- step gate (wdt_max): wmax = 0.02573
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 10 | 10 (100 %) | 0.00 % | 29.89 % | 13.55 / 3.65 / 7.77 | 0.609 | 0.98 [0.96, 1.00] | 0.97 [0.80, 1.00] | 0.81 [0.79, 0.85] | 0.93 [0.80, 1.00] |
+| eval-old | 12 | 10 (83 %) | 0.00 % | 30.06 % | 13.48 / 3.65 / 7.78 | 0.614 | 0.99 [0.97, 1.01] | 0.84 [0.70, 0.98] | 0.81 [0.79, 0.84] | 0.94 [0.82, 1.00] |
+| eval-new | 10 | 8 (80 %) | 0.00 % | 26.55 % | 13.29 / 3.54 / 7.14 | 0.574 | 0.96 [0.94, 0.97] | 0.88 [0.78, 0.99] | 0.80 [0.78, 0.81] | 0.90 [0.81, 1.00] |
+| syn e=0.99 peri | 89 | 89 (100 %) | 0.00 % | 100.00 % | 14.83 / 16.26 / 31.09 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 41 | 41 (100 %) | 0.00 % | 89.05 % | 49.35 / 42.38 / 90.37 |  | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.00] | 0.95 [0.92, 0.98] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 1 | 1 (100 %) | 0.00 % | 99.95 % | 15.61 / 7.86 / 23.47 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 0.00 % | 11.64 / 2.11 / 2.11 |  | 0.85 [0.81, 0.88] | 0.82 [0.71, 0.92] | 0.70 [0.66, 0.77] | 0.72 [0.63, 0.80] |
+| Kepler e=0.5 | 48 | 48 (100 %) | 0.00 % | 24.85 % | 11.97 / 3.48 / 6.79 |  | 0.78 [0.76, 0.81] | 1.00 [1.00, 1.00] | 0.87 [0.85, 0.91] | 0.85 [0.80, 0.92] |
+| Kepler e=0.91 | 61 | 61 (100 %) | 0.00 % | 21.35 % | 12.07 / 3.43 / 6.34 |  | 0.74 [0.72, 0.77] | 1.00 [1.00, 1.00] | 0.69 [0.66, 0.75] | 0.89 [0.82, 0.97] |
+| Kepler e=0.99 | 62 | 62 (100 %) | 0.00 % | 20.82 % | 12.17 / 3.45 / 6.30 |  | 0.73 [0.71, 0.77] | 1.00 [1.00, 1.00] | 0.92 [0.79, 0.99] | 0.92 [0.83, 1.00] |
+
+- dH gate (dH_max): hmax = 2.292e-16
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 10 | 10 (100 %) | 0.00 % | 90.15 % | 13.55 / 3.65 / 15.91 | 1.210 | 1.01 [1.00, 1.02] | 1.00 [1.00, 1.00] | 0.89 [0.87, 0.90] | 1.00 [1.00, 1.00] |
+| eval-old | 12 | 11 (92 %) | 0.00 % | 90.45 % | 13.48 / 3.65 / 15.89 | 1.215 | 1.00 [0.99, 1.01] | 1.00 [1.00, 1.00] | 0.89 [0.88, 0.91] | 1.00 [0.92, 1.00] |
+| eval-new | 10 | 10 (100 %) | 0.00 % | 91.79 % | 13.29 / 3.54 / 15.79 | 1.225 | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.00] | 0.91 [0.90, 0.92] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 89 | 88 (99 %) | 0.00 % | 99.65 % | 14.83 / 16.26 / 31.05 |  | 1.00 [1.00, 1.01] | 1.00 [1.00, 1.00] | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 41 | 41 (100 %) | 0.00 % | 98.65 % | 49.35 / 42.38 / 91.56 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.99 [0.98, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 1 | 1 (100 %) | 0.00 % | 90.50 % | 15.61 / 7.86 / 22.09 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.96 [0.94, 0.98] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 52.55 % | 11.64 / 2.11 / 8.47 |  | 0.91 [0.89, 0.94] | 0.92 [0.82, 1.00] | 0.57 [0.54, 0.59] | 0.95 [0.86, 1.00] |
+| Kepler e=0.5 | 48 | 33 (69 %) | 0.00 % | 68.08 % | 11.97 / 3.48 / 11.86 |  | 0.91 [0.88, 0.93] | 1.00 [1.00, 1.00] | 0.79 [0.75, 0.82] | 0.96 [0.91, 0.99] |
+| Kepler e=0.91 | 61 | 34 (56 %) | 0.00 % | 51.85 % | 12.07 / 3.43 / 9.98 |  | 0.81 [0.77, 0.85] | 1.00 [1.00, 1.00] | 0.69 [0.65, 0.74] | 0.96 [0.91, 1.00] |
+| Kepler e=0.99 | 62 | 36 (58 %) | 0.00 % | 50.52 % | 12.17 / 3.45 / 9.92 |  | 0.82 [0.79, 0.86] | 1.00 [1.00, 1.00] | 0.89 [0.77, 0.97] | 1.00 [1.00, 1.00] |
+
+- kappa gate + step gate (cheapest on cal): kmax = 0.1, wmax = 0.03339
+| set | failing | caught | fallback a priori | fallback a posteriori | trials/call (V0 / variant / with fallback) | time vs V0 (model) | pos 50 % | pos 99 % | dE 50 % | dE 99 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| cal | 10 | 10 (100 %) | 7.52 % | 4.30 % | 13.55 / 3.65 / 4.67 | 0.379 | 1.00 [0.98, 1.02] | 1.00 [1.00, 1.00] | 0.76 [0.73, 0.79] | 1.00 [1.00, 1.00] |
+| eval-old | 12 | 11 (92 %) | 7.63 % | 4.38 % | 13.48 / 3.65 / 4.67 | 0.381 | 1.00 [0.98, 1.02] | 1.00 [1.00, 1.00] | 0.76 [0.74, 0.79] | 1.00 [1.00, 1.00] |
+| eval-new | 10 | 9 (90 %) | 6.12 % | 4.19 % | 13.29 / 3.54 / 4.43 | 0.370 | 0.96 [0.94, 0.97] | 1.00 [1.00, 1.00] | 0.75 [0.73, 0.77] | 1.00 [1.00, 1.00] |
+| syn e=0.99 peri | 89 | 89 (100 %) | 100.00 % | 0.00 % | 14.83 / 16.26 / 14.83 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn flybys | 41 | 40 (98 %) | 77.55 % | 8.20 % | 49.35 / 42.38 / 48.34 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 0.94 [0.90, 0.97] | 1.00 [1.00, 1.00] |
+| syn kappa 0.3-3 | 1 | 1 (100 %) | 100.00 % | 0.00 % | 15.61 / 7.86 / 15.61 |  | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] |
+| syn kappa 1e-6..1e-3 | 0 | 0 (0 %) | 0.00 % | 0.00 % | 11.64 / 2.11 / 2.11 |  | 0.85 [0.82, 0.88] | 0.82 [0.72, 0.92] | 0.70 [0.65, 0.77] | 0.72 [0.64, 0.78] |
+| Kepler e=0.5 | 48 | 23 (48 %) | 16.68 % | 1.05 % | 11.97 / 3.48 / 4.75 |  | 0.79 [0.76, 0.82] | 1.00 [1.00, 1.00] | 0.86 [0.84, 0.89] | 0.82 [0.77, 0.88] |
+| Kepler e=0.91 | 61 | 35 (57 %) | 12.35 % | 1.68 % | 12.07 / 3.43 / 4.51 |  | 0.74 [0.72, 0.78] | 1.00 [1.00, 1.00] | 0.69 [0.65, 0.75] | 0.85 [0.80, 0.93] |
+| Kepler e=0.99 | 62 | 42 (68 %) | 12.03 % | 1.85 % | 12.17 / 3.45 / 4.48 |  | 0.74 [0.71, 0.78] | 1.00 [1.00, 1.00] | 0.91 [0.79, 0.99] | 0.85 [0.80, 1.00] |

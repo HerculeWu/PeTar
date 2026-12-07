@@ -1,0 +1,42 @@
+2104a2105,2109
+>             // fix test (variants 4, 5): the approach interval is crossed in rf_npc pieces; the first rf_npc-1 use
+>             // ds = rf_R * gt_drift_inv / rf_npc (rf_R = remaining interval at the start of the approach), the last is aimed
+>             int rf_npc = 1, rf_pc_done = 0;  // pieces planned / accepted
+>             bool rf_pc_try = false;          // the current trial is a planned piece
+>             Float rf_R = 0.0;
+2401a2407,2430
+>                         rf_R = _time_end - time_;
+>                         rf_pc_done = 0;
+>                         if (rf_v==4) rf_npc = stig_rf::npieces();
+>                         else if (rf_v==5) {
+>                             // kappa = R * max over pairs of max(|v|/|r|, sqrt(G m/r^3)); n = min integer with C kappa^7/n^6 < eps
+>                             const Float G = manager->interaction.gravitational_constant;
+>                             Float wmax = 0.0;
+>                             for (int i=0; i<n_particle; i++) for (int j=i+1; j<n_particle; j++) {
+>                                 Float dx[3], dv[3];
+>                                 for (int k=0; k<3; k++) { dx[k] = particles[j].pos[k]-particles[i].pos[k]; dv[k] = particles[j].vel[k]-particles[i].vel[k]; }
+>                                 const Float r2 = dx[0]*dx[0]+dx[1]*dx[1]+dx[2]*dx[2], v2 = dv[0]*dv[0]+dv[1]*dv[1]+dv[2]*dv[2];
+>                                 const Float w = std::max(std::sqrt(v2/r2), std::sqrt(G*(particles[i].mass+particles[j].mass)/(r2*std::sqrt(r2))));
+>                                 wmax = std::max(wmax, w);
+>                             }
+>                             const Float kap = rf_R*wmax;
+>                             const Float need = stig_rf::adapt_C()*std::pow(kap, 7)/stig_rf::adapt_eps();   // n^6 > need
+>                             int n = 1;
+>                             while (n<stig_rf::adapt_nmax() && Float(n)*n*n*n*n*n <= need) n++;
+>                             if (Float(n)*n*n*n*n*n <= need) rf_st.n_capped = 1;
+>                             rf_npc = n;
+>                             rf_st.kappa_appr = kap;
+>                         }
+>                         else rf_npc = 1;
+>                         rf_st.npieces = rf_npc;
+2407c2436,2438
+<                             rf_aim = (_time_end - time_)*gt_drift_inv_;   // dt = ds/gt_drift_inv
+---
+>                             rf_pc_try = (rf_pc_done < rf_npc-1);
+>                             if (rf_pc_try) rf_aim = rf_R*gt_drift_inv_/Float(rf_npc);   // planned piece, cannot reach t_end
+>                             else rf_aim = (_time_end - time_)*gt_drift_inv_;   // dt = ds/gt_drift_inv
+2744a2776
+>                         if (dt>0 && rf_pc_try) { rf_pc_done++; rf_st.pieces_acc++; }
+2757a2790,2791
+>                         if (rf_pc_try) { rf_st.piece_over++; rf_pc_try = false; }
+>                         rf_pc_done = rf_npc;   // a pass ends the planned pieces: V2 logic from here

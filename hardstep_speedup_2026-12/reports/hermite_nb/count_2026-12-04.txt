@@ -1,0 +1,18 @@
+benchmark
+  type 0 single-single: pairs 125.65M  0.2% 8.2% 6.4% 85.1%
+  type 1 single-resolved member: pairs 0.42M  0.5% 45.3% 23.2% 30.9%
+  type 6 r2 only (resolved i, neighbour search): pairs 0.51M  0.5% 84.0% 0.1% 15.4%
+  force pairs total 126.1M: 0.2% 8.4% 6.5% 84.9%
+  i evals 2248753, mean j per i 56.1; j within r_out per i: 0:1.4% 1:39.1% 2:37.6% 3:11.0% 4-7:4.2% 8-32:0.16% >=33:6.5%
+old
+  type 0 single-single: pairs 76.47M  0.2% 8.6% 7.4% 83.7%
+  type 1 single-resolved member: pairs 0.26M  0.9% 44.8% 21.8% 32.5%
+  type 6 r2 only (resolved i, neighbour search): pairs 0.35M  0.7% 84.3% 0.1% 14.9%
+  force pairs total 76.7M: 0.2% 8.8% 7.4% 83.6%
+  i evals 1222286, mean j per i 62.8; j within r_out per i: 0:1.2% 1:34.5% 2:35.3% 3:13.3% 4-7:8.4% 8-32:0.18% >=33:7.1%
+p100
+  type 0 single-single: pairs 101.94M  0.4% 9.9% 8.4% 81.2%
+  type 1 single-resolved member: pairs 0.66M  3.4% 50.0% 19.8% 26.8%
+  type 6 r2 only (resolved i, neighbour search): pairs 1.15M  1.5% 67.8% 0.0% 30.7%
+  force pairs total 102.6M: 0.4% 10.2% 8.5% 80.9%
+  i evals 1479093, mean j per i 69.4; j within r_out per i: 0:1.4% 1:29.8% 2:29.6% 3:12.1% 4-7:16.3% 8-32:1.71% >=33:8.9%

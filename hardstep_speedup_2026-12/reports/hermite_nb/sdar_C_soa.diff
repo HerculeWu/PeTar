@@ -1,0 +1,145 @@
+--- a/src/Hermite/hermite_integrator.h
++++ b/src/Hermite/hermite_integrator.h
+@@ -234,6 +234,34 @@
+ 
+         // particle prediction, force, time array
+         COMM::List<Tparticle> pred_; // predictor
++#ifdef HERMITE_NB_SOA
++        // hermite_nb test (SDAR copy): single j data in list order (position k = index_dt_sorted_single_[k])
++        typename Tacc::SoA nb_soa_;
++        std::vector<Float> nb_crit_sq_, nb_mass_;
++        std::vector<char> nb_flag_;
++        std::vector<int> nb_pos_;     // particle index -> list position
++        bool nb_soa_fresh_ = false;   // filled by predictAll for the next calcAccJerkNBList
++
++        void nbSoAResize() {
++            const int n = index_dt_sorted_single_.getSize();
++            const int np = particles.getSize();
++            nb_soa_.resize(n);
++            if ((int)nb_crit_sq_.size() < n) { nb_crit_sq_.resize(n); nb_mass_.resize(n); nb_flag_.resize(n); }
++            if ((int)nb_pos_.size() < np) nb_pos_.resize(np);
++        }
++        void nbSoASetOne(const int k, const int i) {
++            nb_soa_.set(k, pred_[i]);
++            nb_crit_sq_[k] = neighbors[i].r_neighbor_crit_sq;
++            nb_flag_[k] = neighbors[i].initial_step_flag;
++            nb_mass_[k] = particles[i].mass;
++            nb_pos_[i] = k;
++        }
++        void nbSoAFillAll() {
++            nbSoAResize();
++            const int n = index_dt_sorted_single_.getSize();
++            for (int k=0; k<n; k++) nbSoASetOne(k, index_dt_sorted_single_[k]);
++        }
++#endif
+         COMM::List<ForceH4> force_;  // force
+         COMM::List<Float> time_next_; // next integrated time of particles
+ 
+@@ -414,6 +442,9 @@
+             ASSERT(n_single <= particles.getSize());
+             const auto* ptcl = particles.getDataAddress();
+             auto* pred = pred_.getDataAddress();
++#ifdef HERMITE_NB_SOA
++            nbSoAResize();
++#endif
+             for (int k=0; k<n_single; k++){
+                 const int i = index_dt_sorted_single_[k];
+                 const Float dt = _time_pred - ptcl[i].time;
+@@ -428,7 +459,13 @@
+                 pred[i].vel[2] = ptcl[i].vel[2] + dt*(ptcl[i].acc0[2] + 0.5*dt*ptcl[i].acc1[2]);
+ 
+                 pred[i].mass = ptcl[i].mass;
++#ifdef HERMITE_NB_SOA
++                nbSoASetOne(k, i);
++#endif
+             }
++#ifdef HERMITE_NB_SOA
++            nb_soa_fresh_ = true;
++#endif
+             // group
+             const int n_group = index_dt_sorted_group_.getSize();
+             ASSERT(n_group <= groups.getSize());
+@@ -718,6 +755,20 @@
+             const int* single_list = index_dt_sorted_single_.getDataAddress();
+             const int n_single = index_dt_sorted_single_.getSize();
+             auto* ptcl = pred_.getDataAddress();
++#ifdef HERMITE_NB_SOA
++            const auto soa = nb_soa_.view();
++            const Float* nb_crit_sq = nb_crit_sq_.data();
++            const char* nb_flag = nb_flag_.data();
++            const Float* nb_mass = nb_mass_.data();
++            for (int i=0; i<n_single; i++) {
++                const int j = single_list[i];
++                if (_pid==soa.id[i]) continue;
++                if (soa.m[i]==0) continue;
++                Float r2 = manager->interaction.calcAccJerkPairSingleSingleSoA(_fi, _pi, soa, i);
++                ASSERT(r2>0.0);
++                _nbi.checkAndAddNeighborSingleSoA(r2, particles[j], nb_crit_sq[i], nb_flag[i], nb_mass[i], j);
++            }
++#else
+             for (int i=0; i<n_single; i++) {
+                 const int j = single_list[i];
+                 ASSERT(j<pred_.getSize());
+@@ -728,6 +779,7 @@
+                 ASSERT(r2>0.0);
+                 _nbi.checkAndAddNeighborSingle(r2, particles[j], neighbors[j], j);
+             }
++#endif
+ 
+             auto* group_ptr = groups.getDataAddress();
+ 
+@@ -960,12 +1012,20 @@
+             auto* pred_ptr = pred_.getDataAddress();
+             auto* force_ptr = force_.getDataAddress();
+             auto* neighbor_ptr = neighbors.getDataAddress();
++#ifdef HERMITE_NB_SOA
++            if (!nb_soa_fresh_) nbSoAFillAll();
++            nb_soa_fresh_ = false;
++#endif
+             for (int k=0; k<_n_single; k++) {
+                 const int i = _index_single[k];
+                 auto& pi = pred_ptr[i];
+                 auto& fi = force_ptr[i];
+                 auto& nbi = neighbor_ptr[i];
+                 calcOneSingleAccJerkNB(fi, nbi, pi, pi.id);
++#ifdef HERMITE_NB_SOA
++                // the original loop reads the neighbour flag of j live: keep the copy of i up to date
++                nb_flag_[nb_pos_[i]] = nbi.initial_step_flag;
++#endif
+             }
+ 
+             // for group active particles
+--- a/src/Hermite/neighbor.h
++++ b/src/Hermite/neighbor.h
+@@ -170,6 +170,31 @@
+             if(_nbp.initial_step_flag) initial_step_flag = true;
+         }
+ 
++#if defined(HERMITE_NB_SOA)
++        //! checkAndAddNeighborSingle with the j data from arrays (hermite_nb test, SDAR copy): same logic
++        template <class Tp>
++        void checkAndAddNeighborSingleSoA(const Float _r2, Tp& _particle, const Float _crit_sq, const bool _init_flag, const Float _mass, const int _index) {
++            if (_r2<std::max(r_neighbor_crit_sq,_crit_sq)) {
++                neighbor_address.addMember(NBAdr<Tparticle>(&_particle, _index));
++                n_neighbor_single++;
++            }
++            // mass weighted nearest neigbor
++            Float mass = _mass;
++            if (_r2*r_min_mass < r_min_sq*mass) {
++                r_min_sq = _r2;
++                r_min_index = _index;
++                r_min_mass = mass;
++            }
++            // minimum mass
++            if(mass_min>mass) {
++                mass_min = mass;
++                mass_min_index = _index;
++            }
++            // if neighbor step need update, also set update flag for i particle
++            if(_init_flag) initial_step_flag = true;
++        }
++#endif
++
+         //! check and add neighbor of group
+         template <class Tgroup>
+         void checkAndAddNeighborGroup(const Float _r2, Tgroup& _group, const int _index) {

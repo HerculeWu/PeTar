@@ -1,0 +1,84 @@
+diff -ruN .build/hnb/sdar_orig/src/Hermite/hermite_integrator.h .build/hnbd/sdar_L/src/Hermite/hermite_integrator.h
+--- .build/hnb/sdar_orig/src/Hermite/hermite_integrator.h	2026-12-04 20:19:59.000000000 +0100
++++ .build/hnbd/sdar_L/src/Hermite/hermite_integrator.h	2026-12-05 10:07:35.309780772 +0100
+@@ -1,4 +1,5 @@
+ #pragma once
++#include "hnb_lt.h"
+ 
+ #include "Common/Float.h"
+ #include "Common/list.h"
+@@ -408,6 +409,7 @@
+         /*! @param[in] _time_pred: time for prediction
+          */
+         void predictAll(const Float _time_pred) {
++            HNB_LT_SCOPE(0); HNB_LT_ADD(4, index_dt_sorted_single_.getSize());
+             static thread_local const Float inv3 = 1.0 / 3.0;
+             // single
+             const int n_single = index_dt_sorted_single_.getSize();
+@@ -713,6 +715,12 @@
+             // clear force
+             _fi.clear();
+             _nbi.resetNeighbor();
++#ifdef HNB_LOCAL_ACC
++            ForceH4 hnb_fl; hnb_fl.clear();
++#define HNB_FI hnb_fl
++#else
++#define HNB_FI _fi
++#endif
+ 
+             // single list
+             const int* single_list = index_dt_sorted_single_.getDataAddress();
+@@ -724,10 +732,14 @@
+                 const auto& pj = ptcl[j];
+                 if (_pid==pj.id) continue;
+                 if (pj.mass==0) continue;
+-                Float r2 = manager->interaction.calcAccJerkPairSingleSingle(_fi, _pi, pj);
++                Float r2 = manager->interaction.calcAccJerkPairSingleSingle(HNB_FI, _pi, pj);
+                 ASSERT(r2>0.0);
+                 _nbi.checkAndAddNeighborSingle(r2, particles[j], neighbors[j], j);
+             }
++#ifdef HNB_LOCAL_ACC
++            _fi = hnb_fl;
++#endif
++#undef HNB_FI
+ 
+             auto* group_ptr = groups.getDataAddress();
+ 
+@@ -954,6 +966,7 @@
+                                       const int  _n_single,
+                                       const int* _index_group,
+                                       const int  _n_group) {
++            HNB_LT_SCOPE(1); HNB_LT_ADD(5, _n_single); HNB_LT_ADD(6, (unsigned long long)_n_single*index_dt_sorted_single_.getSize());
+ 
+             // predictor 
+             //auto* ptcl = particles.getDataAddress();
+diff -ruN .build/hnb/sdar_orig/src/Hermite/hnb_lt.h .build/hnbd/sdar_L/src/Hermite/hnb_lt.h
+--- .build/hnb/sdar_orig/src/Hermite/hnb_lt.h	1970-01-01 01:00:00.000000000 +0100
++++ .build/hnbd/sdar_L/src/Hermite/hnb_lt.h	2026-12-05 10:07:35.308814534 +0100
+@@ -0,0 +1,26 @@
++#pragma once
++// hermite_nb diagnosis 2026-12-05 (SDAR copy only): light timers, rdtsc per call of predictAll / calcAccJerkNBList
++#ifdef HNB_LT
++#include <cstdio>
++#include <x86intrin.h>
++namespace hnblt {
++struct Acc {
++    unsigned long long c[4] = {0, 0, 0, 0}, n[8] = {0, 0, 0, 0, 0, 0, 0, 0};
++    ~Acc() {
++        std::fprintf(stderr, "HNB_LT predict_cyc %llu predict_calls %llu predict_singles %llu nblist_cyc %llu nblist_calls %llu nblist_act %llu nblist_jlist %llu fillall_cyc %llu fillall_calls %llu\n",
++                     c[0], n[0], n[4], c[1], n[1], n[5], n[6], c[2], n[2]);
++    }
++};
++inline Acc acc;
++struct Scope {
++    int s; unsigned long long t;
++    explicit Scope(int s_): s(s_), t(__rdtsc()) {}
++    ~Scope() { acc.c[s] += __rdtsc() - t; acc.n[s]++; }
++};
++}
++#define HNB_LT_SCOPE(s) hnblt::Scope hnblt_scope_##s(s)
++#define HNB_LT_ADD(s, v) (hnblt::acc.n[s] += (unsigned long long)(v))
++#else
++#define HNB_LT_SCOPE(s)
++#define HNB_LT_ADD(s, v)
++#endif

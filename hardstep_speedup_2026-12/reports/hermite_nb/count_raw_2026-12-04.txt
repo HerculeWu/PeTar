@@ -1,0 +1,24 @@
+HNB_COUNT benchmark type 0 258701 10365207 8063906 106961108 single-single
+HNB_COUNT benchmark type 1 2147 189895 97406 129503 single-resolved member
+HNB_COUNT benchmark type 2 0 0 0 0 single-group cm
+HNB_COUNT benchmark type 3 0 0 0 0 group cm-single
+HNB_COUNT benchmark type 4 0 0 0 0 group cm-resolved member
+HNB_COUNT benchmark type 5 0 0 0 0 group cm-group cm
+HNB_COUNT benchmark type 6 2492 429657 533 78690 r2 only (resolved i, neighbour search)
+HNB_HIST benchmark ni 2248753 nj 126067873 32212 879419 845881 247961 68837 17784 4775 2598 1 0 0 0 0 0 0 0 0 0 0 0 0 0 12 166 158 88 117 1150 240 101 659 472 394 145728
+HNB_COUNT old type 0 187699 6599185 5650472 64036179 single-single
+HNB_COUNT old type 1 2252 118321 57622 85682 single-resolved member
+HNB_COUNT old type 2 0 0 0 0 single-group cm
+HNB_COUNT old type 3 0 0 0 0 group cm-single
+HNB_COUNT old type 4 0 0 0 0 group cm-resolved member
+HNB_COUNT old type 5 0 0 0 0 group cm-group cm
+HNB_COUNT old type 6 2611 296803 389 52401 r2 only (resolved i, neighbour search)
+HNB_HIST old ni 1222286 nj 76737412 14796 422277 431188 162928 63946 26678 9070 2705 1449 215 496 0 0 0 0 0 0 0 0 0 0 0 0 37 0 0 0 37 0 0 0 0 0 86464
+HNB_COUNT p100 type 0 408774 10114563 8594503 82824667 single-single
+HNB_COUNT p100 type 1 22194 329735 130747 176372 single-resolved member
+HNB_COUNT p100 type 2 0 0 0 0 single-group cm
+HNB_COUNT p100 type 3 0 0 0 0 group cm-single
+HNB_COUNT p100 type 4 0 0 0 0 group cm-resolved member
+HNB_COUNT p100 type 5 0 0 0 0 group cm-group cm
+HNB_COUNT p100 type 6 17113 778971 500 352451 r2 only (resolved i, neighbour search)
+HNB_HIST p100 ni 1479093 nj 102601555 21407 441193 438446 179626 97379 67647 48879 27042 14087 6867 3120 1023 189 0 0 0 0 0 0 0 0 0 0 37 0 0 0 37 0 0 0 0 0 132114

@@ -1,0 +1,587 @@
+diff --git a/src/AR/profile.h b/src/AR/profile.h
+index 444122a..e6413fa 100644
+--- a/src/AR/profile.h
++++ b/src/AR/profile.h
+@@ -1,6 +1,9 @@
+ #pragma once
+ 
+ #include <sys/time.h>
++#ifdef AR_TIME_SYNC_SECANT
++#include "AR/time_sync_secant.h"
++#endif
+ 
+ namespace AR{
+     //! Profile class to measure the performance
+@@ -32,6 +35,9 @@ namespace AR{
+         UInt64 step_count_tsyn_sum; // number of integration steps during time synchronization summation
+         UInt64 step_count; // number of integration steps from last step 
+         UInt64 step_count_tsyn; // number of integration steps during time synchronization from last step
++#ifdef AR_TIME_SYNC_SECANT
++        TimeSyncSecantCount time_sync; // calls per end-time synchronisation path (AR/time_sync_secant.h)
++#endif
+ 
+         // constructor
+         Profile(): step_count_sum(0), step_count_tsyn_sum(0), step_count(0), step_count_tsyn(0) {}
+@@ -40,6 +46,9 @@ namespace AR{
+         void clear() {
+             step_count = step_count_tsyn = 0;
+             step_count_sum = step_count_tsyn_sum = 0;
++#ifdef AR_TIME_SYNC_SECANT
++            time_sync.clear();
++#endif
+         }
+ 
+         //! print titles of class members using column style
+diff --git a/src/AR/symplectic_integrator.h b/src/AR/symplectic_integrator.h
+index 5bb59fd..d304309 100644
+--- a/src/AR/symplectic_integrator.h
++++ b/src/AR/symplectic_integrator.h
+@@ -71,6 +71,9 @@ namespace AR {
+         
+         Tmethod interaction; ///> class contain interaction function
+         SymplecticStep step;  ///> class to manager kick drift step
++#ifdef AR_TIME_SYNC_SECANT
++        TimeSyncSecantParameter time_sync_secant; ///> secant end-time synchronisation (AR/time_sync_secant.h); not in the binary file
++#endif
+ 
+         //! constructor
+         TimeTransformedSymplecticManager(): time_error_max(Float(-1.0)), energy_error_relative_max(Float(-1.0)), time_step_min(Float(-1.0)), ds_scale(1.0), slowdown_pert_ratio_ref(Float(-1.0)), 
+@@ -106,6 +109,9 @@ namespace AR {
+          */
+         void writeBinary(FILE *_fout) {
+             size_t size = sizeof(*this) - sizeof(interaction) - sizeof(step);
++#ifdef AR_TIME_SYNC_SECANT
++            size -= sizeof(time_sync_secant);
++#endif
+             fwrite(this, size, 1,_fout);
+             interaction.writeBinary(_fout);
+             step.writeBinary(_fout);
+@@ -118,6 +124,9 @@ namespace AR {
+         void readBinary(FILE *_fin, int _version=0) {
+             if (_version==0) {
+                 size_t size = sizeof(*this) - sizeof(interaction) - sizeof(step);
++#ifdef AR_TIME_SYNC_SECANT
++                size -= sizeof(time_sync_secant);
++#endif
+                 size_t rcount = fread(this, size, 1, _fin);
+                 if (rcount<1) {
+                     std::cerr<<"Error: TimeTransformedSymplecticManager parameter reading fails! requiring data number is 1, only obtain "<<rcount<<".\n";
+@@ -132,6 +141,9 @@ namespace AR {
+                 }
+                 ds_scale=1.0;
+                 size_t size = sizeof(*this) - sizeof(interaction) - sizeof(step) - 4*sizeof(Float);
++#ifdef AR_TIME_SYNC_SECANT
++                size -= sizeof(time_sync_secant);
++#endif
+                 rcount = fread(&slowdown_pert_ratio_ref, size, 1, _fin);
+                 if (rcount<1) {
+                     std::cerr<<"Error: TimeTransformedSymplecticManager parameter data reading fails! requiring data number is 1, only obtain "<<rcount<<".\n";
+@@ -1923,7 +1935,32 @@ namespace AR {
+           @param[in] _time_end: the expected finishing time without offset
+           \return binary tree of the pair which triggers interruption condition
+          */
++#ifdef AR_TIME_SYNC_SECANT
++#ifndef AR_TTL
++#error "AR_TIME_SYNC_SECANT needs AR_TTL"
++#endif
++        //! g of the secant first guess, dt = ds/g
++        Float getTimeSyncSecantG() const { return gt_drift_inv_; }
++
++        //! energy error used by fallback B of the secant end-time synchronisation
++        Float getTimeSyncSecantEnergyError() const {
++#if (defined AR_SLOWDOWN_ARRAY) || (defined AR_SLOWDOWN_TREE)
++            return getEnergyErrorSlowDown();
++#else
++            return getEnergyError();
++#endif
++        }
++
++        //! integrate to a given time with the secant end-time synchronisation and its fallbacks (AR/time_sync_secant.h)
++        InterruptBinary<Tparticle> integrateToTime(const Float _time_end) {
++            return integrateToTimeSecantWithFallback(*this, _time_end);
++        }
++
++        //! body of integrateToTime; _use_secant: secant end-time synchronisation (true) or the original one (false)
++        InterruptBinary<Tparticle> integrateToTimeCore(const Float _time_end, const bool _use_secant) {
++#else
+         InterruptBinary<Tparticle> integrateToTime(const Float _time_end) {
++#endif
+             ASSERT(checkParams());
+ 
+             // real full time step
+@@ -2085,8 +2122,14 @@ namespace AR {
+             for (int i=0; i<info.binarytree.getSize(); i++)
+                 info.binarytree[i].stab_check_time = time_;
+ 
++#ifdef AR_TIME_SYNC_SECANT
++            TimeSyncSecantState time_sync;
++#endif
+             // integration loop
+             while(true) {
++#ifdef AR_TIME_SYNC_SECANT
++                if (_use_secant) time_sync.startTrial(backup_flag);
++#endif
+                 // backup data
+                 bool binary_update_flag=false;
+                 auto& bin_root = info.getBinaryTreeRoot();
+@@ -2321,6 +2364,9 @@ namespace AR {
+                                         bin_interrupt_return.status = InterruptStatus::merge;
+                                 }
+                                 else bin_interrupt_return = bin_interrupt;
++#ifdef AR_TIME_SYNC_SECANT
++                                time_sync.reset();
++#endif
+                             }
+                             bin_interrupt.clear();
+                         }
+@@ -2373,6 +2419,10 @@ namespace AR {
+ //#endif
+                 }
+ 
++#ifdef AR_TIME_SYNC_SECANT
++                if (_use_secant) time_sync.chooseDs(ds, ds_switch, time_, _time_end, gt_drift_inv_);
++#endif
++
+                 // get real time 
+                 Float dt = time_;
+ 
+@@ -2689,6 +2739,14 @@ namespace AR {
+                 previous_step_modify_factor = 1.0;
+                 previous_error_ratio = -1.0;
+ 
++#ifdef AR_TIME_SYNC_SECANT
++                if (_use_secant) {
++                    const int ts_flag = time_sync.checkEnd(time_, _time_end, time_error, dt, ds, ds_switch, backup_flag, time_end_flag, step_count_tsyn);
++                    if (ts_flag==1) continue;
++                    if (ts_flag==2) break;
++                }
++#endif
++
+                 // check integration time
+                 if(time_ < _time_end - time_error){
+                     // step increase depend on n_step_wait_recover_ds
+diff --git a/src/AR/time_sync_secant.h b/src/AR/time_sync_secant.h
+new file mode 100644
+index 0000000..6d8f919
+--- /dev/null
++++ b/src/AR/time_sync_secant.h
+@@ -0,0 +1,240 @@
++#pragma once
++// Secant end-time synchronisation for AR::TimeTransformedSymplecticIntegrator::integrateToTime (opt-in).
++//
++// Compiled only with -D AR_TIME_SYNC_SECANT; without the macro nothing here is used and integrateToTime is the
++// original code. With the macro, the runtime switch TimeSyncSecantParameter::enabled (in the manager) is on by
++// default.
++//
++// Approach phase (when the regular ds would reach t_end, ds/g >= t_end - t, g = gt_drift_inv):
++//   1. first piece  ds = (t_end - t) g / 2 (accepted; it cannot overshoot; if it does, the secant logic takes over)
++//   2. last piece   aimed with the first guess ds = (t_end - t) g, then secant updates on f(ds) = t(ds) - t_end
++//                   that keep a bracket from the same step start; bisection if the secant leaves the bracket.
++// The regular (energy-controlled) ds caps every approach step. End-time condition (time_error_max), energy-error
++// ds control, slow-down and interrupts are unchanged.
++//
++// Fallbacks (each makes the call run the original end-time logic):
++//   A (before the call): kappa = dt x max over member pairs of max(|v|/|r|, sqrt(G m / r^3)) > kappa_max
++//   B (after the call):  |dE / E_pot| of the call > energy_error_max: the call-start state is restored and the
++//                        call is redone. Only for two-member groups (the case the threshold was calibrated on; in
++//                        groups of 3 or more members it fired in about half of the calls without gain). Not applied
++//                        when the call had an interrupt.
++// For the record only (not used for the decision), the alternative criterion dt x g > ds (regular ds at the call
++// start) is counted against kappa > kappa_max.
++#include <algorithm>
++#include <cmath>
++#include <limits>
++#include <type_traits>
++#include "Common/Float.h"
++
++namespace AR {
++
++    //! parameters of the secant end-time synchronisation (member of the manager)
++    struct TimeSyncSecantParameter {
++        bool  enabled;           ///> runtime switch
++        Float kappa_max;         ///> fallback A threshold on kappa
++        Float energy_error_max;  ///> fallback B threshold on |dE/E_pot| of one call
++
++        TimeSyncSecantParameter(): enabled(true), kappa_max(0.1), energy_error_max(3.9e-15) {}
++    };
++
++    //! call counters (member of AR::Profile)
++    struct TimeSyncSecantCount {
++        typedef long long unsigned int UInt64;
++        UInt64 secant;            ///> calls finished with the secant logic
++        UInt64 fallback_kappa;    ///> calls run with the original logic by fallback A
++        UInt64 fallback_energy;   ///> calls redone with the original logic by fallback B
++        UInt64 check_skipped;     ///> secant calls with an interrupt (fallback B not checked)
++        UInt64 secant_multi;      ///> secant calls of groups with 3 or more members (fallback B not applied)
++        UInt64 alt_only;          ///> record: dt g > ds but kappa <= kappa_max
++        UInt64 kappa_only;        ///> record: kappa > kappa_max but dt g <= ds
++
++        TimeSyncSecantCount() { clear(); }
++        void clear() { secant = fallback_kappa = fallback_energy = check_skipped = secant_multi = alt_only = kappa_only = 0; }
++        void add(const TimeSyncSecantCount& _c) {
++            secant += _c.secant; fallback_kappa += _c.fallback_kappa; fallback_energy += _c.fallback_energy;
++            check_skipped += _c.check_skipped; secant_multi += _c.secant_multi; alt_only += _c.alt_only; kappa_only += _c.kappa_only;
++        }
++    };
++
++    //! aiming state of one integrateToTime call
++    class TimeSyncSecantState {
++        static const int n_piece = 2;    // the approach interval is crossed in n_piece pieces
++        static const int n_trial_max = 64;
++        bool appr_;          // approach phase
++        bool fresh_;         // the current trial starts from a newly accepted state
++        bool piece_try_;     // the current trial is a planned piece
++        int  piece_done_;    // planned pieces accepted
++        int  n_try_;         // overshooting trials from the current start
++        Float t_start_;      // start time of the current trial
++        Float ds_cap_;       // largest ds allowed in the approach phase (regular / energy-controlled ds)
++        Float aim_;          // next aimed ds
++        Float last_try_;     // ds of the last trial in the approach phase
++        Float range_;        // remaining interval at the start of the approach
++        Float s_hi_;         // smallest overshooting ds from the current start
++        Float s_[n_trial_max], f_[n_trial_max];  // overshooting trials: ds, t - t_end
++
++        void resetBracket() { n_try_ = 0; s_hi_ = std::numeric_limits<Float>::max(); }
++
++    public:
++        TimeSyncSecantState() { reset(); }
++
++        //! forget the approach (call start, or after an interrupt changed the system)
++        void reset() {
++            appr_ = fresh_ = piece_try_ = false;
++            piece_done_ = 0;
++            t_start_ = ds_cap_ = aim_ = last_try_ = range_ = 0.0;
++            resetBracket();
++        }
++
++        //! at the top of the integration loop
++        void startTrial(const bool _backup_flag) { fresh_ = _backup_flag; }
++
++        //! before the step: choose ds in the approach phase
++        /*! @param[in,out] _ds: the two-switch ds buffer; @param[in] _g: gt_drift_inv (gt_kick_inv without AR_TTL) */
++        void chooseDs(Float* _ds, const int _ds_switch, const Float _time, const Float _time_end, const Float _g) {
++            t_start_ = _time;
++            if (!appr_ && _ds[_ds_switch]/_g >= _time_end - _time) {
++                appr_ = true;
++                ds_cap_ = _ds[_ds_switch];
++                fresh_ = true;
++                range_ = _time_end - _time;
++                piece_done_ = 0;
++            }
++            if (!appr_) return;
++            if (fresh_) {
++                resetBracket();
++                piece_try_ = (piece_done_ < n_piece-1);
++                if (piece_try_) aim_ = range_*_g/Float(n_piece);  // planned piece, cannot reach t_end
++                else aim_ = (_time_end - _time)*_g;             // dt = ds/g
++            }
++            else if (_ds[_ds_switch]!=last_try_) ds_cap_ = std::min(ds_cap_, _ds[_ds_switch]);  // energy control reduced ds
++            const Float ds_try = std::min(aim_, ds_cap_);
++            _ds[0] = _ds[1] = ds_try;
++            last_try_ = ds_try;
++        }
++
++        //! after the energy checks of an accepted step: end-time logic
++        /*! \return 0: not in charge (original logic follows); 1: continue the loop; 2: finished (break) */
++        template <class Tcount>
++        int checkEnd(const Float _time, const Float _time_end, const Float _time_error, const Float _dt, const Float* _ds, const int _ds_switch,
++                     bool& _backup_flag, bool& _time_end_flag, Tcount& _step_count_tsyn) {
++            if (!(appr_ || _time > _time_end + _time_error)) return 0;
++            if (_time < _time_end - _time_error) {   // short: accept, re-aim from the new state
++                _step_count_tsyn++;
++                if (_dt>0 && piece_try_) piece_done_++;
++                if (_dt>0) _backup_flag = true;
++                else {
++                    ds_cap_ *= 0.5;
++                    _backup_flag = false;
++                }
++                return 1;
++            }
++            else if (_time > _time_end + _time_error) {   // passed: restore, choose the next ds from the bracket
++                _time_end_flag = true;
++                _backup_flag = false;
++                _step_count_tsyn++;
++                piece_try_ = false;
++                piece_done_ = n_piece;   // a pass ends the planned pieces
++                if (!appr_) {   // pass in the regular phase: the bracket starts from this trial
++                    appr_ = true;
++                    ds_cap_ = _ds[_ds_switch];
++                    last_try_ = _ds[_ds_switch];
++                    resetBracket();
++                }
++                const Float s_n = last_try_, f_n = _time - _time_end, f_0 = t_start_ - _time_end;
++                if (n_try_<n_trial_max) { s_[n_try_] = s_n; f_[n_try_] = f_n; n_try_++; }
++                s_hi_ = std::min(s_hi_, s_n);
++                // secant: first with the start point (0, f_0), then with the last two passing trials
++                Float s_sec;
++                if (n_try_<2) s_sec = s_n*(-f_0)/(f_n - f_0);
++                else {
++                    const Float s_p = s_[n_try_-2], f_p = f_[n_try_-2];
++                    s_sec = (f_n!=f_p) ? s_n - f_n*(s_n - s_p)/(f_n - f_p) : -1.0;
++                }
++                aim_ = (s_sec>0.0 && s_sec<s_hi_) ? s_sec : 0.5*s_hi_;   // bisection if the secant leaves the bracket
++                return 1;
++            }
++            return 2;
++        }
++    };
++
++    //! kappa = _dt x max over member pairs of max(|v|/|r|, sqrt(G (m_i + m_j) / r^3))
++    template <class Tptcl>
++    Float calcTimeSyncSecantKappa(const Tptcl* _p, const int _n, const Float _G, const Float _dt) {
++        Float wmax = 0.0;
++        for (int i=0; i<_n; i++) for (int j=i+1; j<_n; j++) {
++            Float dx[3], dv[3];
++            for (int k=0; k<3; k++) { dx[k] = _p[j].pos[k]-_p[i].pos[k]; dv[k] = _p[j].vel[k]-_p[i].vel[k]; }
++            const Float r2 = dx[0]*dx[0]+dx[1]*dx[1]+dx[2]*dx[2], v2 = dv[0]*dv[0]+dv[1]*dv[1]+dv[2]*dv[2];
++            wmax = std::max(wmax, std::max(std::sqrt(v2/r2), std::sqrt(_G*(_p[i].mass+_p[j].mass)/(r2*std::sqrt(r2)))));
++        }
++        return _dt*wmax;
++    }
++
++    //! process-wide counters (sum over all integrators of this thread), for diagnostics
++    inline TimeSyncSecantCount& getTimeSyncSecantCountThread() { static thread_local TimeSyncSecantCount c; return c; }
++
++    //! integrateToTime with the secant logic and fallbacks A and B (B only for two members); calls _ar.integrateToTimeCore(t_end, use_secant)
++    template <class Tsym>
++    auto integrateToTimeSecantWithFallback(Tsym& _ar, const Float _time_end) -> decltype(_ar.integrateToTimeCore(_time_end, false)) {
++        auto& par = _ar.manager->time_sync_secant;
++        if (!par.enabled) return _ar.integrateToTimeCore(_time_end, false);
++
++        auto& cnt = _ar.profile.time_sync;
++        auto& cnt_thread = getTimeSyncSecantCountThread();
++        const int n = _ar.particles.getSize();
++        const Float dt = _time_end - _ar.getTime();
++
++        // fallback A, and the alternative criterion for the record
++        const bool gate_kappa = calcTimeSyncSecantKappa(_ar.particles.getDataAddress(), n, _ar.manager->interaction.gravitational_constant, dt) > par.kappa_max;
++        const bool gate_alt = dt*_ar.getTimeSyncSecantG() > _ar.info.ds;
++        if (gate_kappa && !gate_alt) { cnt.kappa_only++; cnt_thread.kappa_only++; }
++        if (!gate_kappa && gate_alt) { cnt.alt_only++; cnt_thread.alt_only++; }
++        if (gate_kappa) {
++            cnt.fallback_kappa++; cnt_thread.fallback_kappa++;
++            return _ar.integrateToTimeCore(_time_end, false);
++        }
++
++        // 3 or more members: secant without fallback B, so no call-start backup
++        if (n>2) {
++            cnt.secant++; cnt.secant_multi++; cnt_thread.secant++; cnt_thread.secant_multi++;
++            return _ar.integrateToTimeCore(_time_end, true);
++        }
++
++        // call-start backup: integration data, binary tree (orbits, slow-down), ds and step option
++        Float bk[_ar.getBackupDataSize()];
++        _ar.backupIntData(bk);
++        auto& tree = _ar.info.binarytree;
++        typedef typename std::remove_reference<decltype(tree[0])>::type Tree;
++        const int n_tree = tree.getSize();
++        Tree tree_bk[n_tree];
++        for (int i=0; i<n_tree; i++) tree_bk[i] = tree[i];
++        const Float ds_bk = _ar.info.ds;
++        const auto fix_step_bk = _ar.info.fix_step_option;
++        const Float de_bk = _ar.getTimeSyncSecantEnergyError();
++
++        auto bin = _ar.integrateToTimeCore(_time_end, true);
++
++        if (bin.status!=decltype(bin.status)::none) {   // interrupt: the call-start state is not restorable
++            cnt.secant++; cnt.check_skipped++; cnt_thread.secant++; cnt_thread.check_skipped++;
++            return bin;
++        }
++        const Float de = std::abs((_ar.getTimeSyncSecantEnergyError() - de_bk)/_ar.getEpot());
++        if (!(de > par.energy_error_max)) {
++            cnt.secant++; cnt_thread.secant++;
++            return bin;
++        }
++
++        // fallback B: restore and redo with the original logic; the profile keeps the steps of both runs
++        cnt.fallback_energy++; cnt_thread.fallback_energy++;
++        const auto steps = _ar.profile.step_count, steps_tsyn = _ar.profile.step_count_tsyn;
++        _ar.restoreIntData(bk);
++        for (int i=0; i<n_tree; i++) tree[i] = tree_bk[i];
++        _ar.info.ds = ds_bk;
++        _ar.info.fix_step_option = fix_step_bk;
++        bin = _ar.integrateToTimeCore(_time_end, false);
++        _ar.profile.step_count += steps;
++        _ar.profile.step_count_tsyn += steps_tsyn;
++        return bin;
++    }
++}
+diff --git a/src/Hermite/hermite_integrator.h b/src/Hermite/hermite_integrator.h
+index 28ea840..5d2a90b 100644
+--- a/src/Hermite/hermite_integrator.h
++++ b/src/Hermite/hermite_integrator.h
+@@ -7,6 +7,7 @@
+ #include "Hermite/hermite_particle.h"
+ #include "Hermite/block_time_step.h"
+ #include "Hermite/neighbor.h"
++#include "Hermite/hermite_nb_q.h"
+ #include "Hermite/profile.h"
+ #include <map>
+ 
+@@ -234,6 +235,9 @@ namespace H4{
+ 
+         // particle prediction, force, time array
+         COMM::List<Tparticle> pred_; // predictor
++#ifdef HERMITE_NB_Q
++        NBQList<Tacc> nb_q_; // single j list as blocks of 4 (hermite_nb_q.h)
++#endif
+         COMM::List<ForceH4> force_;  // force
+         COMM::List<Float> time_next_; // next integrated time of particles
+ 
+@@ -414,6 +418,9 @@ namespace H4{
+             ASSERT(n_single <= particles.getSize());
+             const auto* ptcl = particles.getDataAddress();
+             auto* pred = pred_.getDataAddress();
++#ifdef HERMITE_NB_Q
++            nb_q_.resize(n_single, particles.getSize());
++#endif
+             for (int k=0; k<n_single; k++){
+                 const int i = index_dt_sorted_single_[k];
+                 const Float dt = _time_pred - ptcl[i].time;
+@@ -428,7 +435,13 @@ namespace H4{
+                 pred[i].vel[2] = ptcl[i].vel[2] + dt*(ptcl[i].acc0[2] + 0.5*dt*ptcl[i].acc1[2]);
+ 
+                 pred[i].mass = ptcl[i].mass;
++#ifdef HERMITE_NB_Q
++                nb_q_.set(k, i, pred[i], neighbors[i], ptcl[i].mass);
++#endif
+             }
++#ifdef HERMITE_NB_Q
++            nb_q_.fresh = true;
++#endif
+             // group
+             const int n_group = index_dt_sorted_group_.getSize();
+             ASSERT(n_group <= groups.getSize());
+@@ -718,6 +731,10 @@ namespace H4{
+             const int* single_list = index_dt_sorted_single_.getDataAddress();
+             const int n_single = index_dt_sorted_single_.getSize();
+             auto* ptcl = pred_.getDataAddress();
++#ifdef HERMITE_NB_Q
++            (void)single_list; (void)ptcl;
++            nb_q_.calcAccJerkNB(manager->interaction, _fi, _nbi, _pi, _pid, n_single, particles.getDataAddress());
++#else
+             for (int i=0; i<n_single; i++) {
+                 const int j = single_list[i];
+                 ASSERT(j<pred_.getSize());
+@@ -728,6 +745,7 @@ namespace H4{
+                 ASSERT(r2>0.0);
+                 _nbi.checkAndAddNeighborSingle(r2, particles[j], neighbors[j], j);
+             }
++#endif
+ 
+             auto* group_ptr = groups.getDataAddress();
+ 
+@@ -960,12 +978,19 @@ namespace H4{
+             auto* pred_ptr = pred_.getDataAddress();
+             auto* force_ptr = force_.getDataAddress();
+             auto* neighbor_ptr = neighbors.getDataAddress();
++#ifdef HERMITE_NB_Q
++            if (!nb_q_.fresh) nb_q_.fill(index_dt_sorted_single_.getDataAddress(), index_dt_sorted_single_.getSize(), pred_ptr, neighbor_ptr, particles.getDataAddress(), particles.getSize());
++            nb_q_.fresh = false;
++#endif
+             for (int k=0; k<_n_single; k++) {
+                 const int i = _index_single[k];
+                 auto& pi = pred_ptr[i];
+                 auto& fi = force_ptr[i];
+                 auto& nbi = neighbor_ptr[i];
+                 calcOneSingleAccJerkNB(fi, nbi, pi, pi.id);
++#ifdef HERMITE_NB_Q
++                nb_q_.setFlag(i, nbi.initial_step_flag);
++#endif
+             }
+ 
+             // for group active particles
+diff --git a/src/Hermite/hermite_nb_q.h b/src/Hermite/hermite_nb_q.h
+new file mode 100644
+index 0000000..ba408bd
+--- /dev/null
++++ b/src/Hermite/hermite_nb_q.h
+@@ -0,0 +1,88 @@
++#pragma once
++// Hermite neighbour force with the single j list stored as blocks of 4 j (array of structures of arrays) for a
++// 4-wide force kernel. Used only with -DHERMITE_NB_Q. The interaction class Tacc provides
++//   Tacc::QBlk                                    block of 4 j: x y z vx vy vz m rin rout norm coff potoff crit pm
++//                                                 (arrays of 4 double), id[4], j[4] (particle index), flag[4]
++//   Tacc::qSet(block, lane, pred, crit, flag, mass, index)          fill one lane
++//   interaction.calcAccJerkSingleListQ(fi, pi, pid, blocks, n, r2)  force of the whole list on i, r^2 per j
++#ifdef HERMITE_NB_Q
++#include <vector>
++#include "Common/Float.h"
++#include "Hermite/neighbor.h"
++
++namespace H4 {
++    template <class Tacc>
++    struct NBQList {
++        std::vector<typename Tacc::QBlk> blk; // list position k = lane k&3 of block k>>2
++        std::vector<Float> r2;                // r^2 per list position, from the kernel
++        std::vector<int> pos;                 // particle index -> list position
++        bool fresh = false;                   // filled by predictAll for the next calcAccJerkNBList
++
++        void resize(const int _n, const int _n_particle) {
++            if ((int)blk.size()*4 < _n) blk.resize((_n+3)/4);
++            if ((int)r2.size() < _n+4) r2.resize(_n+4);
++            if ((int)pos.size() < _n_particle) pos.resize(_n_particle);
++        }
++
++        template <class Tpred, class Tnb>
++        void set(const int _k, const int _i, const Tpred& _pred, const Tnb& _nb, const Float _mass) {
++            Tacc::qSet(blk[_k>>2], _k&3, _pred, _nb.r_neighbor_crit_sq, _nb.initial_step_flag, _mass, _i);
++            pos[_i] = _k;
++        }
++
++        //! fill all list positions (when calcAccJerkNBList is called without predictAll before it)
++        template <class Tpred, class Tnb, class Tptcl>
++        void fill(const int* _index, const int _n, const Tpred* _pred, const Tnb* _nb, const Tptcl* _ptcl, const int _n_particle) {
++            resize(_n, _n_particle);
++            for (int k=0; k<_n; k++) {
++                const int i = _index[k];
++                set(k, i, _pred[i], _nb[i], _ptcl[i].mass);
++            }
++        }
++
++        //! the neighbour flag of particle _i changed (the original loop reads it live)
++        void setFlag(const int _i, const bool _flag) { blk[pos[_i]>>2].flag[pos[_i]&3] = _flag; }
++
++        //! same as Neighbor::checkAndAddNeighborSingle with the j data taken from the block
++        template <class Tparticle, class Tp>
++        static void checkAndAddNeighbor(Neighbor<Tparticle>& _nbi, const Float _r2, Tp& _particle, const Float _crit_sq, const bool _init_flag, const Float _mass, const int _index) {
++            if (_r2<std::max(_nbi.r_neighbor_crit_sq,_crit_sq)) {
++                _nbi.neighbor_address.addMember(NBAdr<Tparticle>(&_particle, _index));
++                _nbi.n_neighbor_single++;
++            }
++            // mass weighted nearest neigbor
++            const Float mass = _mass;
++            if (_r2*_nbi.r_min_mass < _nbi.r_min_sq*mass) {
++                _nbi.r_min_sq = _r2;
++                _nbi.r_min_index = _index;
++                _nbi.r_min_mass = mass;
++            }
++            // minimum mass
++            if(_nbi.mass_min>mass) {
++                _nbi.mass_min = mass;
++                _nbi.mass_min_index = _index;
++            }
++            // if neighbor step need update, also set update flag for i particle
++            if(_init_flag) _nbi.initial_step_flag = true;
++        }
++
++        //! force from the whole single list on i (one kernel call) and the neighbour bookkeeping per j, in list order
++        template <class Tpi, class Tparticle, class Tptcl>
++        void calcAccJerkNB(Tacc& _interaction, ForceH4& _fi, Neighbor<Tparticle>& _nbi, const Tpi& _pi, const int _pid, const int _n, Tptcl* _ptcl) {
++            const auto* q = blk.data();
++            Float* r2l = r2.data();
++            _interaction.calcAccJerkSingleListQ(_fi, _pi, _pid, q, _n, r2l);
++            for (int i=0; i<_n; i++) {
++                const auto& b = q[i>>2];
++                const int l = i&3;
++                if (_pid==b.id[l]) continue;
++                if (b.m[l]==0) continue;
++                const Float r2i = r2l[i];
++                ASSERT(r2i>0.0);
++                const int j = b.j[l];
++                checkAndAddNeighbor(_nbi, r2i, _ptcl[j], b.crit[l], b.flag[l], b.pm[l], j);
++            }
++        }
++    };
++}
++#endif

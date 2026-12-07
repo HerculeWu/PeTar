@@ -1,0 +1,168 @@
+11a12,14
+> #include <algorithm>
+> #include <limits>
+> #include "rf_hook.h"   // STIG root-finding replay (diagnostic copy)
+2087a2091,2105
+>             // STIG root-finding replay: variant switch and aiming state
+>             const int rf_v = stig_rf::variant();
+>             stig_rf::Stat& rf_st = stig_rf::last();
+>             rf_st = stig_rf::Stat();
+>             rf_st.n_particle = n_particle;
+>             bool rf_appr = false;          // aiming phase (variants 2, 3)
+>             Float rf_ts = time_;           // start time of the current trial
+>             Float rf_ds_cap = 0.0;         // largest ds allowed in the aiming phase (regular / energy-controlled ds)
+>             Float rf_aim = 0.0;            // next aimed ds
+>             Float rf_last_try = 0.0;       // ds of the last trial in the aiming phase
+>             const int rf_np_max = 64;
+>             Float rf_s[rf_np_max], rf_f[rf_np_max]; // overshooting trials from the current start: ds, t - t_end
+>             int rf_np = 0;
+>             Float rf_hi = std::numeric_limits<Float>::max(); // smallest overshooting ds from the current start
+> 
+2089a2108
+>                 bool rf_fresh = backup_flag;   // true: this trial starts from a newly accepted state
+2375a2395,2417
+>                 // STIG: choice of ds in the aiming phase (variants 2, 3)
+>                 rf_ts = time_;
+>                 if (rf_v>=2) {
+>                     if (!rf_appr && ds[ds_switch]/gt_drift_inv_ >= _time_end - time_) {
+>                         rf_appr = true;
+>                         rf_ds_cap = ds[ds_switch];
+>                         rf_fresh = true;
+>                     }
+>                     if (rf_appr) {
+>                         if (rf_fresh) {
+>                             rf_np = 0;
+>                             rf_hi = std::numeric_limits<Float>::max();
+>                             rf_aim = (_time_end - time_)*gt_drift_inv_;   // dt = ds/gt_drift_inv
+>                         }
+>                         else if (ds[ds_switch]!=rf_last_try) rf_ds_cap = std::min(rf_ds_cap, ds[ds_switch]); // energy control reduced ds
+>                         Float ds_try = std::min(rf_aim, rf_ds_cap);
+>                         ds[0] = ds[1] = ds_try;
+>                         rf_last_try = ds_try;
+>                     }
+>                 }
+>                 rf_st.trials++;
+>                 if (rf_appr) rf_st.approach_steps++;
+> 
+2606a2649,2650
+> 
+>                             rf_st.energy_rej++;
+2638a2683,2684
+> 
+>                             rf_st.energy_rej++;
+2675a2722,2723
+>                     rf_st.energy_rej++;
+> 
+2691a2740,2832
+>                 // STIG: end-time check of the aiming variants (2, 3)
+>                 if (rf_v>=2 && (rf_appr || time_ > _time_end + time_error)) {
+>                     if (time_ < _time_end - time_error) {   // short: accept, re-aim from the new state
+>                         rf_st.short_acc++;
+>                         step_count_tsyn++;
+>                         if (dt>0) backup_flag = true;
+>                         else {
+>                             rf_st.guard++;
+>                             rf_ds_cap *= 0.5;
+>                             backup_flag = false;
+>                         }
+>                         continue;
+>                     }
+>                     else if (time_ > _time_end + time_error) {   // passed: restore, choose the next ds from the bracket
+>                         rf_st.over_rej++;
+>                         time_end_flag = true;
+>                         backup_flag = false;
+>                         step_count_tsyn++;
+>                         if (!rf_appr) {   // unexpected pass in the regular phase: the bracket starts from this trial
+>                             rf_appr = true;
+>                             rf_ds_cap = ds[ds_switch];
+>                             rf_last_try = ds[ds_switch];
+>                             rf_np = 0;
+>                             rf_hi = std::numeric_limits<Float>::max();
+>                         }
+>                         const Float s_n = rf_last_try, f_n = time_ - _time_end, f_0 = rf_ts - _time_end;
+>                         if (rf_np<rf_np_max) { rf_s[rf_np] = s_n; rf_f[rf_np] = f_n; rf_np++; }
+>                         rf_hi = std::min(rf_hi, s_n);
+>                         // secant: first with the start point (0, f_0), then with the last two passing trials
+>                         Float s_sec;
+>                         if (rf_np<2) s_sec = s_n*(-f_0)/(f_n - f_0);
+>                         else {
+>                             const Float s_p = rf_s[rf_np-2], f_p = rf_f[rf_np-2];
+>                             s_sec = (f_n!=f_p) ? s_n - f_n*(s_n - s_p)/(f_n - f_p) : -1.0;
+>                         }
+>                         bool sec_ok = (s_sec>0.0 && s_sec<rf_hi);
+>                         Float s_new = s_sec;
+>                         if (rf_v==3) {
+>                             // cubic t(s) through the start point and the sorted sub-step points of this trial
+>                             Float ps[9], pt[9];
+>                             ps[0] = 0.0; pt[0] = rf_ts;
+>                             for (int i=0; i<cd_pair_size && i<8; i++) {
+>                                 ps[i+1] = manager->step.getSortCumSumCK(i)*s_n;
+>                                 pt[i+1] = time_table[manager->step.getSortCumSumCKIndex(i)];
+>                             }
+>                             const int np = std::min(cd_pair_size,8) + 1;
+>                             int jb = -1;
+>                             for (int j=1; j<np; j++) if (pt[j]>_time_end) { jb = j; break; }
+>                             bool fit_ok = jb>0;
+>                             if (fit_ok) {
+>                                 int j0 = std::min(std::max(jb-2, 0), np-4);
+>                                 Float xs[4], c[4];
+>                                 for (int q=0; q<4; q++) { xs[q] = ps[j0+q]; c[q] = pt[j0+q]; }
+>                                 for (int q=0; q<3; q++) if (!(xs[q+1]>xs[q] && c[q+1]>c[q])) fit_ok = false;   // monotone samples
+>                                 if (fit_ok) {
+>                                     for (int l=1; l<4; l++) for (int q=3; q>=l; q--) c[q] = (c[q]-c[q-1])/(xs[q]-xs[q-l]);
+>                                     auto poly = [&](const Float x, Float& d) {
+>                                         Float v = c[3], dv = 0.0;
+>                                         for (int q=2; q>=0; q--) { dv = dv*(x-xs[q]) + v; v = v*(x-xs[q]) + c[q]; }
+>                                         d = dv; return v;
+>                                     };
+>                                     Float a = ps[jb-1], b = ps[jb], da, db, dm;
+>                                     Float fa = poly(a, da) - _time_end, fb = poly(b, db) - _time_end;
+>                                     if (!(fa<=0.0 && fb>0.0 && da>0.0 && db>0.0)) fit_ok = false;
+>                                     else {
+>                                         Float x = a - fa*(b-a)/(fb-fa);
+>                                         for (int it=0; it<60; it++) {   // safeguarded Newton on the polynomial
+>                                             Float d, fx = poly(x, d) - _time_end;
+>                                             if (fx>0.0) b = x; else a = x;
+>                                             Float xn = (d>0.0) ? x - fx/d : 0.5*(a+b);
+>                                             if (!(xn>a && xn<b)) xn = 0.5*(a+b);
+>                                             if (std::abs(xn-x)<=4e-16*std::abs(x)) { x = xn; break; }
+>                                             x = xn;
+>                                         }
+>                                         poly(x, dm);
+>                                         if (!(dm>0.0 && x>0.0 && x<rf_hi)) fit_ok = false;
+>                                         else s_new = x;
+>                                     }
+>                                 }
+>                             }
+>                             if (!fit_ok) { rf_st.fit_fb++; s_new = s_sec; }
+>                             else sec_ok = true;
+>                         }
+>                         if (!sec_ok) { rf_st.bisect++; s_new = 0.5*rf_hi; }
+>                         rf_aim = s_new;
+>                         continue;
+>                     }
+>                     else {
+>                         rf_st.final_++;
+>                         break;
+>                     }
+>                 }
+> 
+2693a2835
+>                     if (time_end_flag) rf_st.short_acc++; else rf_st.regular++;
+2733a2876,2878
+>                         else if (rf_v==1 && dt>0) {   // STIG V1: scale by the remaining time
+>                             ds[1-ds_switch] = ds[ds_switch] * dt_end/dt;
+>                         }
+2754a2900
+>                     rf_st.over_rej++;
+2769c2915,2916
+<                         ds[ds_switch] *= manager->step.getSortCumSumCK(i)*_time_end/time_table[k];
+---
+>                         if (rf_v==1) ds[ds_switch] *= manager->step.getSortCumSumCK(i)*(_time_end - rf_ts)/(time_table[k] - rf_ts);   // STIG V1
+>                         else ds[ds_switch] *= manager->step.getSortCumSumCK(i)*_time_end/time_table[k];
+2798a2946
+>                     rf_st.final_++;
+2814a2963,2965
+> 
+>             rf_st.time_miss = time_ - _time_end;
+>             stig_rf::finish(rf_st);

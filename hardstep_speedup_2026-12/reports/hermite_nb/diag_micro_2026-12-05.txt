@@ -1,0 +1,145 @@
+run.sh: compute slot busy, waiting...
+== benchmark mD
+records 8785 (every 1-th) list entries 499582, exported-i pairs 490876 far 0.9137
+check: aos/Q/local-accumulator versions differ from C in 0 evaluations, QB differs from B in 0
+build: no far skip
+loop                      fixed_i      rot_i   (tsc cycles per list entry, best of 3, 10 repeats per list)
+aos0_full                   54.84      56.39
+aos0_nobook                 42.37      45.62
+aos1_A                      32.02      33.84
+aos1_A_nobook               22.58      24.03
+aos2_A2                     26.47      28.51
+aos2_A2_nobook              18.16      19.42
+aos3_A3                     24.31      26.05
+aos3_A3_nobook              15.62      16.77
+aos4_r2only                 18.33      22.18
+aos4_r2only_nobook          10.08      13.16
+C_soa                       45.46      47.93
+C_soa_nobook                35.50      37.50
+Q_blocks                    44.24      47.44
+Q_blocks_nobook             40.39      43.03
+aos0_full_locF              48.41      50.98
+aos0_full_locFN             49.65      52.18
+aos1_A_locF                 31.31      33.09
+aos1_A_locFN                32.72      34.81
+aos3_A3_locFN               24.52      26.79
+aos4_r2only_locFN           17.47      21.87
+C_soa_locF                  42.97      45.39
+C_soa_nobook_locF           33.47      35.91
+Q_blocks_locF               42.48      44.63
+Q_blocks_locFN              43.90      46.57
+Q_blocks_nobook_locF        37.35      39.51
+B_avx2                      22.48      25.45
+B_avx2_nobook               13.53      16.06
+QB_avx2                     18.76      22.29
+QB_avx2_nobook              10.56      13.03
+QB_avx2_locN                20.91      24.34
+sink 5.7981e+306
+== benchmark mDA
+records 8785 (every 1-th) list entries 499582, exported-i pairs 490876 far 0.9137
+check: aos/Q/local-accumulator versions differ from C in 0 evaluations, QB differs from B in 0
+build: far skip (C/Q with option A)
+loop                      fixed_i      rot_i   (tsc cycles per list entry, best of 3, 10 repeats per list)
+aos0_full                   54.87      57.06
+aos0_nobook                 42.98      44.98
+aos1_A                      36.59      38.59
+aos1_A_nobook               22.31      24.08
+aos2_A2                     26.78      28.45
+aos2_A2_nobook              17.05      18.67
+aos3_A3                     24.22      26.05
+aos3_A3_nobook              15.39      16.77
+aos4_r2only                 20.82      24.80
+aos4_r2only_nobook          10.19      13.01
+C_soa                       29.46      31.64
+C_soa_nobook                20.31      22.19
+Q_blocks                    26.39      27.76
+Q_blocks_nobook             20.96      21.96
+aos0_full_locF              47.46      51.69
+aos0_full_locFN             49.65      52.25
+aos1_A_locF                 30.89      32.82
+aos1_A_locFN                39.75      41.57
+aos3_A3_locFN               24.55      26.76
+aos4_r2only_locFN           17.46      21.57
+C_soa_locF                  29.04      31.73
+C_soa_nobook_locF           20.47      21.99
+Q_blocks_locF               26.47      28.17
+Q_blocks_locFN              27.20      28.68
+Q_blocks_nobook_locF        21.19      22.15
+B_avx2                      23.74      26.56
+B_avx2_nobook               13.46      16.05
+QB_avx2                     18.74      22.29
+QB_avx2_nobook              10.52      12.77
+QB_avx2_locN                20.93      24.99
+sink 5.7981e+306
+== old mD
+records 4775 (every 1-th) list entries 303551, exported-i pairs 298820 far 0.9088
+check: aos/Q/local-accumulator versions differ from C in 0 evaluations, QB differs from B in 0
+build: no far skip
+loop                      fixed_i      rot_i   (tsc cycles per list entry, best of 3, 10 repeats per list)
+aos0_full                   54.98      56.81
+aos0_nobook                 42.54      45.47
+aos1_A                      33.15      33.65
+aos1_A_nobook               22.64      23.82
+aos2_A2                     26.89      28.50
+aos2_A2_nobook              18.14      19.15
+aos3_A3                     24.38      25.63
+aos3_A3_nobook              15.48      16.33
+aos4_r2only                 17.99      21.90
+aos4_r2only_nobook           9.91      12.78
+C_soa                       45.83      48.05
+C_soa_nobook                35.50      37.76
+Q_blocks                    44.62      46.79
+Q_blocks_nobook             39.53      42.58
+aos0_full_locF              48.33      50.55
+aos0_full_locFN             49.67      51.71
+aos1_A_locF                 30.85      32.33
+aos1_A_locFN                32.43      34.48
+aos3_A3_locFN               24.76      26.44
+aos4_r2only_locFN           17.28      21.83
+C_soa_locF                  43.01      44.95
+C_soa_nobook_locF           33.34      34.85
+Q_blocks_locF               41.67      44.66
+Q_blocks_locFN              44.00      46.05
+Q_blocks_nobook_locF        36.60      39.18
+B_avx2                      22.34      25.22
+B_avx2_nobook               13.39      15.39
+QB_avx2                     18.08      21.53
+QB_avx2_nobook              10.24      12.47
+QB_avx2_locN                20.36      23.80
+sink 3.1515e+306
+== old mDA
+records 4775 (every 1-th) list entries 303551, exported-i pairs 298820 far 0.9088
+check: aos/Q/local-accumulator versions differ from C in 0 evaluations, QB differs from B in 0
+build: far skip (C/Q with option A)
+loop                      fixed_i      rot_i   (tsc cycles per list entry, best of 3, 10 repeats per list)
+aos0_full                   55.20      56.99
+aos0_nobook                 42.83      44.80
+aos1_A                      36.89      38.32
+aos1_A_nobook               23.20      24.01
+aos2_A2                     26.61      28.49
+aos2_A2_nobook              17.78      18.41
+aos3_A3                     24.45      25.51
+aos3_A3_nobook              15.46      16.57
+aos4_r2only                 20.39      24.20
+aos4_r2only_nobook           9.90      12.67
+C_soa                       30.03      31.73
+C_soa_nobook                20.33      21.54
+Q_blocks                    26.39      27.53
+Q_blocks_nobook             20.94      21.81
+aos0_full_locF              49.13      50.67
+aos0_full_locFN             49.71      53.13
+aos1_A_locF                 31.15      32.47
+aos1_A_locFN                39.75      41.28
+aos3_A3_locFN               24.70      26.44
+aos4_r2only_locFN           17.20      21.25
+C_soa_locF                  29.06      31.00
+C_soa_nobook_locF           20.14      22.27
+Q_blocks_locF               26.40      27.71
+Q_blocks_locFN              27.16      28.62
+Q_blocks_nobook_locF        21.08      22.02
+B_avx2                      23.95      26.54
+B_avx2_nobook               13.64      15.89
+QB_avx2                     18.17      21.43
+QB_avx2_nobook              10.61      12.57
+QB_avx2_locN                21.14      24.73
+sink 3.1515e+306

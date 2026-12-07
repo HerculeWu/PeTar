@@ -1,0 +1,221 @@
+diff -ruN .build/hnb/sdar_orig/src/Hermite/hermite_integrator.h .build/hnbd/sdar_Q/src/Hermite/hermite_integrator.h
+--- .build/hnb/sdar_orig/src/Hermite/hermite_integrator.h	2026-12-04 20:19:59.000000000 +0100
++++ .build/hnbd/sdar_Q/src/Hermite/hermite_integrator.h	2026-12-05 10:07:35.320404219 +0100
+@@ -1,4 +1,5 @@
+ #pragma once
++#include "hnb_lt.h"
+ 
+ #include "Common/Float.h"
+ #include "Common/list.h"
+@@ -234,6 +235,32 @@
+ 
+         // particle prediction, force, time array
+         COMM::List<Tparticle> pred_; // predictor
++#ifdef HERMITE_NB_SOA
++        // hermite_nb test (SDAR copy): single j data in list order (position k = index_dt_sorted_single_[k])
++        // diagnosis 2026-12-05 (sdar_Q): blocks of 4 j (hnb::QBlk), position k = lane k&3 of block k>>2
++        std::vector<typename Tacc::QBlk> nb_q_;
++        std::vector<Float> nb_r2_;
++        std::vector<int> nb_pos_;     // particle index -> list position
++        bool nb_soa_fresh_ = false;   // filled by predictAll for the next calcAccJerkNBList
++
++        void nbSoAResize() {
++            const int n = index_dt_sorted_single_.getSize();
++            const int np = particles.getSize();
++            if ((int)nb_q_.size()*4 < n) nb_q_.resize((n+3)/4);
++            if ((int)nb_r2_.size() < n+4) nb_r2_.resize(n+4);
++            if ((int)nb_pos_.size() < np) nb_pos_.resize(np);
++        }
++        void nbSoASetOne(const int k, const int i) {
++            Tacc::qSet(nb_q_[k>>2], k&3, pred_[i], neighbors[i].r_neighbor_crit_sq, neighbors[i].initial_step_flag, particles[i].mass, i);
++            nb_pos_[i] = k;
++        }
++        void nbSoAFillAll() {
++            HNB_LT_SCOPE(2);
++            nbSoAResize();
++            const int n = index_dt_sorted_single_.getSize();
++            for (int k=0; k<n; k++) nbSoASetOne(k, index_dt_sorted_single_[k]);
++        }
++#endif
+         COMM::List<ForceH4> force_;  // force
+         COMM::List<Float> time_next_; // next integrated time of particles
+ 
+@@ -408,12 +435,16 @@
+         /*! @param[in] _time_pred: time for prediction
+          */
+         void predictAll(const Float _time_pred) {
++            HNB_LT_SCOPE(0); HNB_LT_ADD(4, index_dt_sorted_single_.getSize());
+             static thread_local const Float inv3 = 1.0 / 3.0;
+             // single
+             const int n_single = index_dt_sorted_single_.getSize();
+             ASSERT(n_single <= particles.getSize());
+             const auto* ptcl = particles.getDataAddress();
+             auto* pred = pred_.getDataAddress();
++#ifdef HERMITE_NB_SOA
++            nbSoAResize();
++#endif
+             for (int k=0; k<n_single; k++){
+                 const int i = index_dt_sorted_single_[k];
+                 const Float dt = _time_pred - ptcl[i].time;
+@@ -428,7 +459,13 @@
+                 pred[i].vel[2] = ptcl[i].vel[2] + dt*(ptcl[i].acc0[2] + 0.5*dt*ptcl[i].acc1[2]);
+ 
+                 pred[i].mass = ptcl[i].mass;
++#ifdef HERMITE_NB_SOA
++                nbSoASetOne(k, i);
++#endif
+             }
++#ifdef HERMITE_NB_SOA
++            nb_soa_fresh_ = true;
++#endif
+             // group
+             const int n_group = index_dt_sorted_group_.getSize();
+             ASSERT(n_group <= groups.getSize());
+@@ -713,21 +750,53 @@
+             // clear force
+             _fi.clear();
+             _nbi.resetNeighbor();
++#ifdef HNB_LOCAL_ACC
++            ForceH4 hnb_fl; hnb_fl.clear();
++#define HNB_FI hnb_fl
++#else
++#define HNB_FI _fi
++#endif
+ 
+             // single list
+             const int* single_list = index_dt_sorted_single_.getDataAddress();
+             const int n_single = index_dt_sorted_single_.getSize();
+             auto* ptcl = pred_.getDataAddress();
++#ifdef HERMITE_NB_SOA
++            const auto* qb = nb_q_.data();
++#ifdef HERMITE_NB_AVX2
++            Float* r2_list = nb_r2_.data();
++            manager->interaction.calcAccJerkSingleListQ(HNB_FI, _pi, _pid, qb, n_single, r2_list);
++#endif
++            for (int i=0; i<n_single; i++) {
++                const auto& b = qb[i>>2];
++                const int l = i&3;
++                if (_pid==b.id[l]) continue;
++                if (b.m[l]==0) continue;
++#ifdef HERMITE_NB_AVX2
++                const Float r2 = r2_list[i];
++#else
++                Float r2 = manager->interaction.calcAccJerkPairSingleSingleQ(HNB_FI, _pi, b, l);
++#endif
++                ASSERT(r2>0.0);
++                const int j = b.j[l];
++                _nbi.checkAndAddNeighborSingleSoA(r2, particles[j], b.crit[l], b.flag[l], b.pm[l], j);
++            }
++#else
+             for (int i=0; i<n_single; i++) {
+                 const int j = single_list[i];
+                 ASSERT(j<pred_.getSize());
+                 const auto& pj = ptcl[j];
+                 if (_pid==pj.id) continue;
+                 if (pj.mass==0) continue;
+-                Float r2 = manager->interaction.calcAccJerkPairSingleSingle(_fi, _pi, pj);
++                Float r2 = manager->interaction.calcAccJerkPairSingleSingle(HNB_FI, _pi, pj);
+                 ASSERT(r2>0.0);
+                 _nbi.checkAndAddNeighborSingle(r2, particles[j], neighbors[j], j);
+             }
++#endif
++#ifdef HNB_LOCAL_ACC
++            _fi = hnb_fl;
++#endif
++#undef HNB_FI
+ 
+             auto* group_ptr = groups.getDataAddress();
+ 
+@@ -954,18 +1023,27 @@
+                                       const int  _n_single,
+                                       const int* _index_group,
+                                       const int  _n_group) {
++            HNB_LT_SCOPE(1); HNB_LT_ADD(5, _n_single); HNB_LT_ADD(6, (unsigned long long)_n_single*index_dt_sorted_single_.getSize());
+ 
+             // predictor 
+             //auto* ptcl = particles.getDataAddress();
+             auto* pred_ptr = pred_.getDataAddress();
+             auto* force_ptr = force_.getDataAddress();
+             auto* neighbor_ptr = neighbors.getDataAddress();
++#ifdef HERMITE_NB_SOA
++            if (!nb_soa_fresh_) nbSoAFillAll();
++            nb_soa_fresh_ = false;
++#endif
+             for (int k=0; k<_n_single; k++) {
+                 const int i = _index_single[k];
+                 auto& pi = pred_ptr[i];
+                 auto& fi = force_ptr[i];
+                 auto& nbi = neighbor_ptr[i];
+                 calcOneSingleAccJerkNB(fi, nbi, pi, pi.id);
++#ifdef HERMITE_NB_SOA
++                // the original loop reads the neighbour flag of j live: keep the copy of i up to date
++                nb_q_[nb_pos_[i]>>2].flag[nb_pos_[i]&3] = nbi.initial_step_flag;
++#endif
+             }
+ 
+             // for group active particles
+diff -ruN .build/hnb/sdar_orig/src/Hermite/hnb_lt.h .build/hnbd/sdar_Q/src/Hermite/hnb_lt.h
+--- .build/hnb/sdar_orig/src/Hermite/hnb_lt.h	1970-01-01 01:00:00.000000000 +0100
++++ .build/hnbd/sdar_Q/src/Hermite/hnb_lt.h	2026-12-05 10:07:35.319252002 +0100
+@@ -0,0 +1,26 @@
++#pragma once
++// hermite_nb diagnosis 2026-12-05 (SDAR copy only): light timers, rdtsc per call of predictAll / calcAccJerkNBList
++#ifdef HNB_LT
++#include <cstdio>
++#include <x86intrin.h>
++namespace hnblt {
++struct Acc {
++    unsigned long long c[4] = {0, 0, 0, 0}, n[8] = {0, 0, 0, 0, 0, 0, 0, 0};
++    ~Acc() {
++        std::fprintf(stderr, "HNB_LT predict_cyc %llu predict_calls %llu predict_singles %llu nblist_cyc %llu nblist_calls %llu nblist_act %llu nblist_jlist %llu fillall_cyc %llu fillall_calls %llu\n",
++                     c[0], n[0], n[4], c[1], n[1], n[5], n[6], c[2], n[2]);
++    }
++};
++inline Acc acc;
++struct Scope {
++    int s; unsigned long long t;
++    explicit Scope(int s_): s(s_), t(__rdtsc()) {}
++    ~Scope() { acc.c[s] += __rdtsc() - t; acc.n[s]++; }
++};
++}
++#define HNB_LT_SCOPE(s) hnblt::Scope hnblt_scope_##s(s)
++#define HNB_LT_ADD(s, v) (hnblt::acc.n[s] += (unsigned long long)(v))
++#else
++#define HNB_LT_SCOPE(s)
++#define HNB_LT_ADD(s, v)
++#endif
+diff -ruN .build/hnb/sdar_orig/src/Hermite/neighbor.h .build/hnbd/sdar_Q/src/Hermite/neighbor.h
+--- .build/hnb/sdar_orig/src/Hermite/neighbor.h	2026-12-04 20:19:59.000000000 +0100
++++ .build/hnbd/sdar_Q/src/Hermite/neighbor.h	2026-12-04 22:56:41.652569545 +0100
+@@ -170,6 +170,31 @@
+             if(_nbp.initial_step_flag) initial_step_flag = true;
+         }
+ 
++#if defined(HERMITE_NB_SOA)
++        //! checkAndAddNeighborSingle with the j data from arrays (hermite_nb test, SDAR copy): same logic
++        template <class Tp>
++        void checkAndAddNeighborSingleSoA(const Float _r2, Tp& _particle, const Float _crit_sq, const bool _init_flag, const Float _mass, const int _index) {
++            if (_r2<std::max(r_neighbor_crit_sq,_crit_sq)) {
++                neighbor_address.addMember(NBAdr<Tparticle>(&_particle, _index));
++                n_neighbor_single++;
++            }
++            // mass weighted nearest neigbor
++            Float mass = _mass;
++            if (_r2*r_min_mass < r_min_sq*mass) {
++                r_min_sq = _r2;
++                r_min_index = _index;
++                r_min_mass = mass;
++            }
++            // minimum mass
++            if(mass_min>mass) {
++                mass_min = mass;
++                mass_min_index = _index;
++            }
++            // if neighbor step need update, also set update flag for i particle
++            if(_init_flag) initial_step_flag = true;
++        }
++#endif
++
+         //! check and add neighbor of group
+         template <class Tgroup>
+         void checkAndAddNeighborGroup(const Float _r2, Tgroup& _group, const int _index) {
